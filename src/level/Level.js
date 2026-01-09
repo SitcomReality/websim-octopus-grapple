@@ -18,7 +18,8 @@ export class Level {
   }
 
   static createTestLevel() {
-    const level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT, true);
+    const width = RENDERING.CANVAS_WIDTH * 2; // Double width test level
+    const level = new Level(width, RENDERING.CANVAS_HEIGHT, true);
     
     // Floor
     const floorStartRow = level.terrain.rows - 3;
@@ -33,14 +34,16 @@ export class Level {
     // Ceiling
     level.terrain.fillRect(0, 0, level.terrain.cols, 2, TERRAIN_TYPES.SOLID);
     
-    // Platform (moved left)
+    // Platform (screen 1)
     level.terrain.fillRect(6, 10, 16, 12, TERRAIN_TYPES.SOLID);
-    
-    // Slippery platform
     level.terrain.fillRect(3, 15, 13, 17, TERRAIN_TYPES.SLIPPERY);
     
+    // Platform (screen 2)
+    level.terrain.fillRect(40, 8, 50, 10, TERRAIN_TYPES.SOLID);
+    level.terrain.fillRect(35, 15, 38, 18, TERRAIN_TYPES.NON_ATTACHABLE);
+
     level.startPosition = new Vector2D(200, 600);
-    level.finishPosition = new Vector2D(1000, 200);
+    level.finishPosition = new Vector2D(width - 200, 200);
     
     return level;
   }

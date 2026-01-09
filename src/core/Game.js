@@ -5,6 +5,8 @@ import { PhysicsEngine } from './PhysicsEngine.js';
 import { TimeController } from './TimeController.js';
 import { CollisionDetector } from '../systems/CollisionDetector.js';
 import { Renderer } from '../systems/Renderer.js';
+import { Camera } from '../systems/Camera.js';
+import { BackgroundSystem } from '../systems/BackgroundSystem.js';
 import { InputManager } from '../systems/InputManager.js';
 import { GroundControl } from '../controls/GroundControl.js';
 import { AirControl } from '../controls/AirControl.js';
@@ -22,6 +24,15 @@ export class Game {
     this.level = Level.createTestLevel();
     this.collisionDetector = new CollisionDetector(this.level.terrain);
     
+    // Setup Camera
+    this.camera = new Camera(canvas.width, canvas.height);
+    this.camera.setLevelSize(this.level.width, this.level.height);
+
+    // Setup Background
+    const bgCanvas = document.getElementById('bg-canvas');
+    this.backgroundSystem = new BackgroundSystem(bgCanvas);
+    this.backgroundSystem.generate(this.level.width);
+
     this.fishbowl = new Fishbowl(this.level.startPosition.x, this.level.startPosition.y);
     this.tentacle = new Tentacle();
     
@@ -41,6 +52,12 @@ export class Game {
     this.timeController.update(this.fishbowl.velocity, this.fishbowl.angularVelocity, this.tentacle.isAttached);
     const timeScale = this.timeController.getTimeScale();
     const scaledDt = dt * timeScale;
+
+    // Update Camera
+    this.camera.follow(this.fishbowl, dt);
+    
+    // Update Background
+    this.backgroundSystem.update(dt, timeScale);
 
     // Handle reticle aiming
     if (this.input.isUp()) {
@@ -145,14 +162,16 @@ export class Game {
   }
 
   render() {
+    this.backgroundSystem.render(this.camera);
+    
     this.renderer.clear();
-    this.renderer.renderTerrain(this.level.terrain);
-    this.renderer.renderEntities(this.level);
-    this.renderer.renderFishbowl(this.fishbowl);
-    this.renderer.renderTentacle(this.tentacle, this.fishbowl);
+    this.renderer.renderTerrain(this.level.terrain, this.camera);
+    this.renderer.renderEntities(this.level, this.camera);
+    this.renderer.renderFishbowl(this.fishbowl, this.camera);
+    this.renderer.renderTentacle(this.tentacle, this.fishbowl, this.camera);
     
     if (!this.tentacle.isActive) {
-      this.renderer.renderReticle(this.fishbowl, this.reticleAngle);
+      this.renderer.renderReticle(this.fishbowl, this.reticleAngle, this.camera);
     }
 
     // Check if reached finish

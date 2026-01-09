@@ -42,6 +42,10 @@ function loadCustomLevel(levelData) {
   game.fishbowl.position = level.startPosition.clone();
   game.collisionDetector.terrain = level.terrain;
   
+  // Re-init camera and background for new level size
+  game.camera.setLevelSize(level.width, level.height);
+  game.backgroundSystem.generate(level.width);
+  
   const escHandler = (e) => {
     if (e.key === 'Escape') {
       window.removeEventListener('keydown', escHandler);

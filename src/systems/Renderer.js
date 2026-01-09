@@ -9,13 +9,27 @@ export class Renderer {
   }
 
   clear() {
-    this.ctx.fillStyle = RENDERING.BACKGROUND_COLOR;
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  renderTerrain(terrain, showGrid = false) {
+  renderTerrain(terrain, camera, showGrid = false) {
+    this.ctx.save();
+    if (camera) {
+      this.ctx.translate(-camera.position.x, -camera.position.y);
+    }
+
+    // Optimization: Calculate visible range
+    let startX = 0;
+    let endX = terrain.cols;
+    if (camera) {
+      startX = Math.floor(camera.position.x / terrain.cellSize);
+      endX = Math.ceil((camera.position.x + camera.viewport.width) / terrain.cellSize) + 1;
+      startX = Math.max(0, startX);
+      endX = Math.min(terrain.cols, endX);
+    }
+
     for (let y = 0; y < terrain.rows; y++) {
-      for (let x = 0; x < terrain.cols; x++) {
+      for (let x = startX; x < endX; x++) {
         const cellType = terrain.getCell(x, y);
 
         if (cellType !== TERRAIN_TYPES.AIR) {
@@ -55,23 +69,34 @@ export class Renderer {
       this.ctx.strokeStyle = `rgba(255, 255, 255, ${EDITOR.GRID_OPACITY})`;
       this.ctx.lineWidth = 1;
       
-      for (let x = 0; x <= terrain.cols; x++) {
+      // Vertical lines
+      for (let x = startX; x <= endX; x++) {
         this.ctx.beginPath();
         this.ctx.moveTo(x * terrain.cellSize, 0);
         this.ctx.lineTo(x * terrain.cellSize, terrain.rows * terrain.cellSize);
         this.ctx.stroke();
       }
       
+      // Horizontal lines (full width within view)
+      const viewLeft = camera ? camera.position.x : 0;
+      const viewRight = camera ? camera.position.x + camera.viewport.width : terrain.width;
+      
       for (let y = 0; y <= terrain.rows; y++) {
         this.ctx.beginPath();
-        this.ctx.moveTo(0, y * terrain.cellSize);
-        this.ctx.lineTo(terrain.cols * terrain.cellSize, y * terrain.cellSize);
+        this.ctx.moveTo(viewLeft, y * terrain.cellSize);
+        this.ctx.lineTo(viewRight, y * terrain.cellSize);
         this.ctx.stroke();
       }
     }
+    this.ctx.restore();
   }
 
-  renderEntities(level) {
+  renderEntities(level, camera) {
+    this.ctx.save();
+    if (camera) {
+      this.ctx.translate(-camera.position.x, -camera.position.y);
+    }
+
     // Render start position
     this.ctx.fillStyle = RENDERING.START_COLOR;
     this.ctx.beginPath();
@@ -80,6 +105,9 @@ export class Renderer {
     this.ctx.strokeStyle = '#000';
     this.ctx.lineWidth = 2;
     this.ctx.stroke();
+    
+    this.ctx.restore();
+  }
     
     // Render finish position
     this.ctx.fillStyle = RENDERING.FINISH_COLOR;
@@ -91,10 +119,13 @@ export class Renderer {
     this.ctx.stroke();
   }
 
-  renderFishbowl(fishbowl) {
+  renderFishbowl(fishbowl, camera) {
     const pos = fishbowl.position;
     
     this.ctx.save();
+    if (camera) {
+      this.ctx.translate(-camera.position.x, -camera.position.y);
+    }
     this.ctx.translate(pos.x, pos.y);
     this.ctx.rotate(fishbowl.rotation);
     
@@ -118,8 +149,13 @@ export class Renderer {
     this.ctx.restore();
   }
 
-  renderTentacle(tentacle, fishbowl) {
+  renderTentacle(tentacle, fishbowl, camera) {
     if (!tentacle.isActive) return;
+
+    this.ctx.save();
+    if (camera) {
+      this.ctx.translate(-camera.position.x, -camera.position.y);
+    }
 
     this.ctx.strokeStyle = RENDERING.TENTACLE_COLOR;
     this.ctx.lineWidth = 3;
@@ -141,15 +177,21 @@ export class Renderer {
       this.ctx.arc(tentacle.attachPoint.x, tentacle.attachPoint.y, 5, 0, Math.PI * 2);
       this.ctx.fill();
     }
+    this.ctx.restore();
   }
 
-  renderReticle(fishbowl, reticleAngle) {
+  renderReticle(fishbowl, reticleAngle, camera) {
     const distance = CONTROLS.RETICLE_DISTANCE;
     const worldAngle = fishbowl.facingRight ? reticleAngle : Math.PI - reticleAngle;
     
     const reticleX = fishbowl.position.x + Math.cos(worldAngle) * distance;
     const reticleY = fishbowl.position.y + Math.sin(worldAngle) * distance;
     
+    this.ctx.save();
+    if (camera) {
+      this.ctx.translate(-camera.position.x, -camera.position.y);
+    }
+
     this.ctx.strokeStyle = RENDERING.RETICLE_COLOR;
     this.ctx.lineWidth = 2;
     this.ctx.beginPath();
@@ -163,6 +205,8 @@ export class Renderer {
     this.ctx.moveTo(reticleX, reticleY - 12);
     this.ctx.lineTo(reticleX, reticleY + 12);
     this.ctx.stroke();
+    
+    this.ctx.restore();
   }
 
   renderDebug(info) {

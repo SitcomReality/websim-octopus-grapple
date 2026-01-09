@@ -24,6 +24,27 @@ export class Terrain {
     this.regenerateVertices();
   }
 
+  resize(newWidth) {
+    const oldCols = this.cols;
+    this.width = newWidth;
+    this.cols = Math.ceil(newWidth / this.cellSize);
+    
+    // Resize rows
+    for (let y = 0; y < this.rows; y++) {
+      if (this.cols > oldCols) {
+        // Extend: add Air
+        for (let x = oldCols; x < this.cols; x++) {
+          this.cells[y][x] = TERRAIN_TYPES.AIR;
+        }
+      } else if (this.cols < oldCols) {
+        // Shrink: trim
+        this.cells[y] = this.cells[y].slice(0, this.cols);
+      }
+    }
+    
+    this.regenerateVertices();
+  }
+
   regenerateVertices() {
     this.vertices = [];
     const rng = new SeededRandom(12345); // Constant seed for consistency

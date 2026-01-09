@@ -1,6 +1,7 @@
 import { Level } from '../level/Level.js';
 import { Renderer } from '../systems/Renderer.js';
-import { RENDERING, TERRAIN_TYPES } from '../utils/constants.js';
+import { Camera } from '../systems/Camera.js';
+import { RENDERING, TERRAIN_TYPES, COLLISION } from '../utils/constants.js';
 import { Vector2D } from '../utils/Vector2D.js';
 
 export class LevelEditor {
@@ -9,8 +10,14 @@ export class LevelEditor {
     this.onExit = onExit;
     this.renderer = new Renderer(canvas);
     this.level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT, true);
+    
+    this.camera = new Camera(canvas.width, canvas.height);
+    this.camera.setLevelSize(this.level.width, this.level.height);
+
     this.currentTool = TERRAIN_TYPES.SOLID;
     this.isDrawing = false;
+    this.isPanning = false;
+    this.lastMouse = { x: 0, y: 0 };
     this.mode = 'terrain'; // 'terrain', 'start', 'finish'
     
     this.setupUI();
@@ -42,6 +49,12 @@ export class LevelEditor {
           </label>
         </div>
         <div class="tool-group">
+          <label>Size:</label>
+          <button id="width-dec">-</button>
+          <span id="width-display">${this.level.width}px</span>
+          <button id="width-inc">+</button>
+        </div>
+        <div class="tool-group">
           <button id="clear-btn">Clear All</button>
           <button id="save-btn">Save Level</button>
           <button id="exit-btn">Exit to Menu</button>
@@ -69,16 +82,35 @@ export class LevelEditor {
       this.level.terrain.useOrganic = e.target.checked;
       this.level.terrain.regenerateVertices();
     });
+
+    document.getElementById('width-inc').addEventListener('click', () => this.changeWidth(COLLISION.TERRAIN_CELL_SIZE * 10));
+    document.getElementById('width-dec').addEventListener('click', () => this.changeWidth(-COLLISION.TERRAIN_CELL_SIZE * 10));
     
     document.getElementById('clear-btn').addEventListener('click', () => {
       if (confirm('Clear all terrain?')) {
         const organic = this.level.terrain.useOrganic;
         this.level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT, organic);
+        this.camera.setLevelSize(this.level.width, this.level.height);
+        this.camera.position.set(0, 0);
+        this.updateSizeDisplay();
       }
     });
     
     document.getElementById('save-btn').addEventListener('click', () => this.saveLevel());
     document.getElementById('exit-btn').addEventListener('click', () => this.exit());
+  }
+
+  changeWidth(delta) {
+    const newWidth = Math.max(RENDERING.CANVAS_WIDTH, this.level.width + delta);
+    this.level.width = newWidth;
+    this.level.bounds.right = newWidth;
+    this.level.terrain.resize(newWidth);
+    this.camera.setLevelSize(newWidth, this.level.height);
+    this.updateSizeDisplay();
+  }
+
+  updateSizeDisplay() {
+    document.getElementById('width-display').innerText = `${this.level.width}px`;
   }
 
   setMode(mode) {
@@ -91,39 +123,56 @@ export class LevelEditor {
 
   setupMouseHandlers() {
     this.canvas.addEventListener('mousedown', (e) => {
-      this.isDrawing = true;
-      this.handleMouse(e);
+      if (e.button === 1 || e.shiftKey) { // Middle click or shift+click for pan
+        this.isPanning = true;
+        this.lastMouse = { x: e.clientX, y: e.clientY };
+        e.preventDefault();
+      } else {
+        this.isDrawing = true;
+        this.handleMouse(e);
+      }
     });
     
     this.canvas.addEventListener('mousemove', (e) => {
-      if (this.isDrawing && this.mode === 'terrain') {
+      if (this.isPanning) {
+        const dx = this.lastMouse.x - e.clientX;
+        const dy = this.lastMouse.y - e.clientY;
+        this.camera.move(dx, dy);
+        this.lastMouse = { x: e.clientX, y: e.clientY };
+      } else if (this.isDrawing && this.mode === 'terrain') {
         this.handleMouse(e);
       }
     });
     
     this.canvas.addEventListener('mouseup', () => {
       this.isDrawing = false;
+      this.isPanning = false;
     });
     
     this.canvas.addEventListener('mouseleave', () => {
       this.isDrawing = false;
+      this.isPanning = false;
     });
   }
 
   handleMouse(e) {
     const rect = this.canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const screenX = e.clientX - rect.left;
+    const screenY = e.clientY - rect.top;
+    
+    // Convert to world space
+    const worldX = screenX + this.camera.position.x;
+    const worldY = screenY + this.camera.position.y;
     
     if (this.mode === 'terrain') {
-      const cellX = Math.floor(x / this.level.terrain.cellSize);
-      const cellY = Math.floor(y / this.level.terrain.cellSize);
+      const cellX = Math.floor(worldX / this.level.terrain.cellSize);
+      const cellY = Math.floor(worldY / this.level.terrain.cellSize);
       this.level.terrain.setCell(cellX, cellY, this.currentTool);
     } else if (this.mode === 'start') {
-      this.level.startPosition = new Vector2D(x, y);
+      this.level.startPosition = new Vector2D(worldX, worldY);
       this.setMode('terrain');
     } else if (this.mode === 'finish') {
-      this.level.finishPosition = new Vector2D(x, y);
+      this.level.finishPosition = new Vector2D(worldX, worldY);
       this.setMode('terrain');
     }
   }
@@ -150,7 +199,7 @@ export class LevelEditor {
 
   render() {
     this.renderer.clear();
-    this.renderer.renderTerrain(this.level.terrain, true);
-    this.renderer.renderEntities(this.level);
+    this.renderer.renderTerrain(this.level.terrain, this.camera, true);
+    this.renderer.renderEntities(this.level, this.camera);
   }
 }
