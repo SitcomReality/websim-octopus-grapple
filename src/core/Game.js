@@ -54,6 +54,13 @@ export class Game {
       );
     }
 
+    // Flip facing immediately when pressing left/right so the reticle moves sides
+    if (this.input.isLeft() && this.fishbowl.facingRight) {
+      this.fishbowl.setFacingDirection(false);
+    } else if (this.input.isRight() && !this.fishbowl.facingRight) {
+      this.fishbowl.setFacingDirection(true);
+    }
+
     // Handle tentacle firing
     const firePressed = this.input.isFire();
     if (firePressed && !this.prevFirePressed && !this.tentacle.isActive) {
