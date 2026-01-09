@@ -26,6 +26,8 @@ export class Game {
     this.tentacle = new Tentacle();
     
     this.reticleAngle = 0;
+    this.savedReticleAngle = null; // stores the reticle angle across launches
+    this.prevTentacleAttached = false; // track attach state transitions
     this.gameOver = false;
     
     this.prevFirePressed = false;
@@ -67,6 +69,8 @@ export class Game {
 
     // Handle tentacle firing
     if (firePressed && !this.prevFirePressed && !this.tentacle.isActive) {
+      // Save the current reticle angle so we can restore it when disconnected mid-air
+      this.savedReticleAngle = this.reticleAngle;
       const worldAngle = this.fishbowl.facingRight ? this.reticleAngle : Math.PI - this.reticleAngle;
       this.tentacle.launch(this.fishbowl.position, worldAngle, TENTACLE.MAX_LENGTH);
     }
@@ -118,9 +122,19 @@ export class Game {
       this.gameOver = true;
     }
 
+    // If tentacle was attached last frame but is now detached, and we're airborne,
+    // restore the saved reticle angle so the player keeps their previous aim.
+    if (this.prevTentacleAttached && !this.tentacle.isAttached) {
+      if (!this.fishbowl.isGrounded && this.savedReticleAngle !== null) {
+        this.reticleAngle = this.savedReticleAngle;
+      }
+    }
+
     // Store input states for next frame
     this.prevFirePressed = firePressed;
     this.prevJumpPressed = jumpPressed;
+    // Track tentacle attach state for transition detection
+    this.prevTentacleAttached = this.tentacle.isAttached;
   }
 
   render() {
