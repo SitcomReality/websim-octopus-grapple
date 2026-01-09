@@ -67,11 +67,13 @@ export class LevelEditor {
     
     document.getElementById('organic-toggle').addEventListener('change', (e) => {
       this.level.terrain.useOrganic = e.target.checked;
+      this.level.terrain.regenerateVertices();
     });
     
     document.getElementById('clear-btn').addEventListener('click', () => {
       if (confirm('Clear all terrain?')) {
-        this.level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT, this.level.terrain.useOrganic);
+        const organic = this.level.terrain.useOrganic;
+        this.level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT, organic);
       }
     });
     

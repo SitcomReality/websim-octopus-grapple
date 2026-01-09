@@ -26,19 +26,27 @@ export class CollisionDetector {
         const cellCenterX = (cellX + 0.5) * this.terrain.cellSize;
         const cellCenterY = (cellY + 0.5) * this.terrain.cellSize;
 
-        const normal = new Vector2D(checkX - cellCenterX, checkY - cellCenterY).normalize();
+        // Get normal from the terrain geometry (handles organic shapes)
+        const normal = this.terrain.getNormalAtPosition(checkX, checkY);
         
         // Check if this is a ground collision (normal pointing upward)
         if (normal.y < -0.5) {
           isGrounded = true;
         }
 
+        // For organic terrain, calculation of exact penetration is complex.
+        // We approximate it using the distance to the edge, but we need to ensure we push out enough.
+        // Since we are detecting collision at the rim (radius), any hit means we are slightly inside.
+        // We can use a fixed small push or try to calculate depth.
+        // For robustness in this loop, we just push back along normal.
+        
+        // However, we want to maintain the "circle" collision feel.
+        // If we just push along normal, we assume we hit a flat wall.
+        
         collision = {
           normal,
           point: new Vector2D(checkX, checkY),
-          penetration: radius - Math.sqrt(
-            Math.pow(checkX - pos.x, 2) + Math.pow(checkY - pos.y, 2)
-          )
+          penetration: 1.0 // Incremental push-out, physics engine will resolve iteratively
         };
 
         // Resolve collision

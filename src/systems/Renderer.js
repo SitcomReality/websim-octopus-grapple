@@ -16,15 +16,7 @@ export class Renderer {
   renderTerrain(terrain, showGrid = false) {
     for (let y = 0; y < terrain.rows; y++) {
       for (let x = 0; x < terrain.cols; x++) {
-        // Use organic perturbation when enabled by sampling the cell center
-        let cellType;
-        if (terrain.useOrganic) {
-          const worldX = x * terrain.cellSize + terrain.cellSize * 0.5;
-          const worldY = y * terrain.cellSize + terrain.cellSize * 0.5;
-          cellType = terrain.getCellAtPosition(worldX, worldY);
-        } else {
-          cellType = terrain.cells[y][x];
-        }
+        const cellType = terrain.getCell(x, y);
 
         if (cellType !== TERRAIN_TYPES.AIR) {
           switch (cellType) {
@@ -38,13 +30,22 @@ export class Renderer {
               this.ctx.fillStyle = RENDERING.TERRAIN_NON_ATTACHABLE_COLOR;
               break;
           }
-          
-          this.ctx.fillRect(
-            x * terrain.cellSize,
-            y * terrain.cellSize,
-            terrain.cellSize,
-            terrain.cellSize
-          );
+
+          const quad = terrain.getCellQuad(x, y);
+          if (quad) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(quad[0].x, quad[0].y);
+            this.ctx.lineTo(quad[1].x, quad[1].y);
+            this.ctx.lineTo(quad[2].x, quad[2].y);
+            this.ctx.lineTo(quad[3].x, quad[3].y);
+            this.ctx.closePath();
+            
+            // Add a small stroke to cover any tiny sub-pixel gaps between quads
+            this.ctx.strokeStyle = this.ctx.fillStyle;
+            this.ctx.lineWidth = 1;
+            this.ctx.fill();
+            this.ctx.stroke();
+          }
         }
       }
     }

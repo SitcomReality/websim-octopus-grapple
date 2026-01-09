@@ -60,7 +60,9 @@ export class Level {
   }
 
   static fromJSON(data) {
-    const level = new Level(data.width, data.height, data.terrain.useOrganic);
+    // Default to false if property missing
+    const useOrganic = data.terrain && data.terrain.useOrganic !== undefined ? data.terrain.useOrganic : false;
+    const level = new Level(data.width, data.height, useOrganic);
     level.terrain = Terrain.fromJSON(data.terrain, data.width, data.height);
     level.startPosition = new Vector2D(data.startPosition.x, data.startPosition.y);
     level.finishPosition = new Vector2D(data.finishPosition.x, data.finishPosition.y);
