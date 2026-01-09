@@ -81,8 +81,7 @@ export class Renderer {
 
   renderReticle(fishbowl, reticleAngle) {
     const distance = CONTROLS.RETICLE_DISTANCE;
-    const direction = fishbowl.facingRight ? 1 : -1;
-    const worldAngle = reticleAngle * direction;
+    const worldAngle = fishbowl.facingRight ? reticleAngle : Math.PI - reticleAngle;
     
     const reticleX = fishbowl.position.x + Math.cos(worldAngle) * distance;
     const reticleY = fishbowl.position.y + Math.sin(worldAngle) * distance;

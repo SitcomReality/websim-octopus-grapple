@@ -64,8 +64,7 @@ export class Game {
     // Handle tentacle firing
     const firePressed = this.input.isFire();
     if (firePressed && !this.prevFirePressed && !this.tentacle.isActive) {
-      const direction = this.fishbowl.facingRight ? 1 : -1;
-      const worldAngle = this.reticleAngle * direction;
+      const worldAngle = this.fishbowl.facingRight ? this.reticleAngle : Math.PI - this.reticleAngle;
       this.tentacle.launch(this.fishbowl.position, worldAngle, TENTACLE.MAX_LENGTH);
     }
     this.prevFirePressed = firePressed;

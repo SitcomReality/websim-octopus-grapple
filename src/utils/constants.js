@@ -34,8 +34,8 @@ export const TIME_DILATION = {
 };
 
 export const CONTROLS = {
-  RETICLE_MIN_ANGLE: -Math.PI / 2, // Straight down
-  RETICLE_MAX_ANGLE: Math.PI / 2,  // Straight up
+  RETICLE_MIN_ANGLE: -Math.PI / 2, // Straight up
+  RETICLE_MAX_ANGLE: Math.PI / 2,  // Straight down
   RETICLE_ROTATION_SPEED: 3.0,
   RETICLE_DISTANCE: 50,
 };
