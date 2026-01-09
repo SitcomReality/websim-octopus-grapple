@@ -1,0 +1,62 @@
+import { Vector2D } from '../utils/Vector2D.js';
+import { PHYSICS, TENTACLE } from '../utils/constants.js';
+
+export class TentacleControl {
+  static apply(fishbowl, tentacle, input, dt) {
+    if (!tentacle.isAttached) return;
+
+    const currentLength = tentacle.getCurrentLength(fishbowl.position);
+    const angle = tentacle.getAngle(fishbowl.position);
+    
+    // Swing control
+    if (input.isLeft()) {
+      fishbowl.angularVelocity += PHYSICS.SWING_TORQUE * dt / (currentLength * currentLength);
+      fishbowl.setFacingDirection(false);
+    }
+    
+    if (input.isRight()) {
+      fishbowl.angularVelocity -= PHYSICS.SWING_TORQUE * dt / (currentLength * currentLength);
+      fishbowl.setFacingDirection(true);
+    }
+    
+    // Contract/extend
+    if (input.isUp()) {
+      tentacle.contractTentacle(dt);
+    }
+    
+    if (input.isDown()) {
+      tentacle.extendTentacle(dt);
+    }
+    
+    // Apply spring force
+    const lengthDiff = currentLength - tentacle.targetLength;
+    const toAttach = tentacle.attachPoint.subtract(fishbowl.position);
+    const springForce = toAttach.normalize().multiply(lengthDiff * TENTACLE.SPRING_CONSTANT * 100);
+    
+    fishbowl.velocity = fishbowl.velocity.add(springForce.multiply(dt));
+    
+    // Apply swing motion
+    const tangent = new Vector2D(-Math.sin(angle), Math.cos(angle));
+    const swingVelocity = tangent.multiply(fishbowl.angularVelocity * currentLength);
+    fishbowl.velocity = fishbowl.velocity.add(swingVelocity.multiply(dt * 0.5));
+    
+    // Update angular velocity based on gravity
+    const gravityTorque = -Math.sin(angle) * PHYSICS.GRAVITY / currentLength;
+    fishbowl.angularVelocity += gravityTorque * dt;
+  }
+
+  static disconnect(fishbowl, tentacle, catapult = true) {
+    if (catapult && tentacle.isAttached) {
+      // Keep current velocity (catapult effect)
+      const currentVel = fishbowl.velocity;
+      const boost = currentVel.normalize().multiply(currentVel.magnitude() * 0.3);
+      fishbowl.velocity = currentVel.add(boost);
+    } else {
+      // Gentle disconnect - dampen velocity
+      fishbowl.velocity = fishbowl.velocity.multiply(0.7);
+    }
+    
+    fishbowl.angularVelocity *= 0.5;
+    tentacle.detach();
+  }
+}

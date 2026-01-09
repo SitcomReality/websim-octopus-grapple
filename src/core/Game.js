@@ -1,0 +1,136 @@
+import { Fishbowl } from '../entities/Fishbowl.js';
+import { Tentacle } from '../entities/Tentacle.js';
+import { Level } from '../level/Level.js';
+import { PhysicsEngine } from './PhysicsEngine.js';
+import { TimeController } from './TimeController.js';
+import { CollisionDetector } from '../systems/CollisionDetector.js';
+import { Renderer } from '../systems/Renderer.js';
+import { InputManager } from '../systems/InputManager.js';
+import { GroundControl } from '../controls/GroundControl.js';
+import { AirControl } from '../controls/AirControl.js';
+import { TentacleControl } from '../controls/TentacleControl.js';
+import { Vector2D } from '../utils/Vector2D.js';
+import { CONTROLS, PHYSICS, TENTACLE } from '../utils/constants.js';
+
+export class Game {
+  constructor(canvas) {
+    this.renderer = new Renderer(canvas);
+    this.input = new InputManager();
+    this.physics = new PhysicsEngine();
+    this.timeController = new TimeController();
+    
+    this.level = Level.createTestLevel();
+    this.collisionDetector = new CollisionDetector(this.level.terrain);
+    
+    this.fishbowl = new Fishbowl(this.level.startPosition.x, this.level.startPosition.y);
+    this.tentacle = new Tentacle();
+    
+    this.reticleAngle = 0;
+    this.gameOver = false;
+    
+    this.prevFirePressed = false;
+    this.prevJumpPressed = false;
+  }
+
+  update(dt) {
+    if (this.gameOver) return;
+
+    // Update time dilation
+    this.timeController.update(this.fishbowl.velocity, this.fishbowl.angularVelocity);
+    const timeScale = this.timeController.getTimeScale();
+    const scaledDt = dt * timeScale;
+
+    // Handle reticle aiming
+    if (this.input.isUp()) {
+      this.reticleAngle = Math.max(
+        CONTROLS.RETICLE_MIN_ANGLE,
+        this.reticleAngle - CONTROLS.RETICLE_ROTATION_SPEED * dt
+      );
+    }
+    if (this.input.isDown()) {
+      this.reticleAngle = Math.min(
+        CONTROLS.RETICLE_MAX_ANGLE,
+        this.reticleAngle + CONTROLS.RETICLE_ROTATION_SPEED * dt
+      );
+    }
+
+    // Handle tentacle firing
+    const firePressed = this.input.isFire();
+    if (firePressed && !this.prevFirePressed && !this.tentacle.isActive) {
+      const direction = this.fishbowl.facingRight ? 1 : -1;
+      const worldAngle = this.reticleAngle * direction;
+      this.tentacle.launch(this.fishbowl.position, worldAngle, TENTACLE.MAX_LENGTH);
+    }
+    this.prevFirePressed = firePressed;
+
+    // Update tentacle
+    if (this.tentacle.isActive && !this.tentacle.isAttached) {
+      const stillFlying = this.tentacle.updateFlying(this.fishbowl.position, scaledDt);
+      if (stillFlying) {
+        if (this.collisionDetector.checkTentacleTerrain(this.tentacle.position)) {
+          this.tentacle.attach(this.tentacle.position);
+        }
+      }
+    }
+
+    // Apply controls based on state
+    if (this.tentacle.isAttached) {
+      TentacleControl.apply(this.fishbowl, this.tentacle, this.input, scaledDt);
+      
+      // Handle disconnect
+      const jumpPressed = this.input.isJump();
+      if (jumpPressed && !this.prevJumpPressed) {
+        TentacleControl.disconnect(this.fishbowl, this.tentacle, false);
+      } else if (firePressed && !this.prevFirePressed) {
+        TentacleControl.disconnect(this.fishbowl, this.tentacle, true);
+      }
+      this.prevJumpPressed = jumpPressed;
+      
+      this.physics.applyFriction(this.fishbowl, PHYSICS.TENTACLE_FRICTION);
+      this.physics.applyAngularFriction(this.fishbowl, 0.95);
+    } else if (this.fishbowl.isGrounded) {
+      GroundControl.apply(this.fishbowl, this.input, scaledDt);
+      this.physics.applyFriction(this.fishbowl, PHYSICS.GROUND_FRICTION);
+      this.fishbowl.angularVelocity *= 0.9;
+    } else {
+      AirControl.apply(this.fishbowl, this.input, scaledDt);
+      this.physics.applyGravity(this.fishbowl, scaledDt);
+      this.physics.applyFriction(this.fishbowl, PHYSICS.AIR_FRICTION);
+      this.fishbowl.angularVelocity *= 0.98;
+    }
+
+    // Update physics
+    this.fishbowl.update(scaledDt);
+    this.physics.integrateVelocity(this.fishbowl, scaledDt);
+    this.physics.integrateAngularVelocity(this.fishbowl, scaledDt);
+
+    // Collision detection
+    this.collisionDetector.checkFishbowlTerrain(this.fishbowl);
+
+    // Check game over
+    if (this.level.isOutOfBounds(this.fishbowl.position)) {
+      this.gameOver = true;
+    }
+  }
+
+  render() {
+    this.renderer.clear();
+    this.renderer.renderTerrain(this.level.terrain);
+    this.renderer.renderTentacle(this.tentacle, this.fishbowl);
+    this.renderer.renderFishbowl(this.fishbowl);
+    
+    if (!this.tentacle.isActive) {
+      this.renderer.renderReticle(this.fishbowl, this.reticleAngle);
+    }
+
+    // Debug info
+    const debugInfo = `
+      Time Scale: ${this.timeController.timeScale.toFixed(2)}
+      Velocity: ${this.fishbowl.velocity.magnitude().toFixed(1)}
+      Angular Vel: ${this.fishbowl.angularVelocity.toFixed(2)}
+      State: ${this.tentacle.isAttached ? 'Swinging' : this.fishbowl.isGrounded ? 'Grounded' : 'Airborne'}
+      ${this.gameOver ? 'GAME OVER' : ''}
+    `;
+    this.renderer.renderDebug(debugInfo);
+  }
+}
