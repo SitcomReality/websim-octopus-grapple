@@ -104,7 +104,7 @@ export class Game {
       }
       
       this.physics.applyFriction(this.fishbowl, PHYSICS.TENTACLE_FRICTION);
-      this.physics.applyAngularFriction(this.fishbowl, 0.95);
+      this.physics.applyAngularFriction(this.fishbowl, PHYSICS.SWING_ANGULAR_FRICTION);
     } else if (this.fishbowl.isGrounded) {
       GroundControl.apply(this.fishbowl, this.input, scaledDt);
       this.physics.applyFriction(this.fishbowl, PHYSICS.GROUND_FRICTION);
