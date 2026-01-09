@@ -32,11 +32,11 @@ export class Level {
     // Ceiling
     level.terrain.fillRect(0, 0, level.terrain.cols, 2);
     
-    // Platform
-    level.terrain.fillRect(15, 10, 25, 12);
+    // Platform (moved left)
+    level.terrain.fillRect(6, 10, 16, 12);
     
-    // Another platform
-    level.terrain.fillRect(10, 15, 18, 17);
+    // Another platform (moved left)
+    level.terrain.fillRect(3, 15, 13, 17);
     
     level.startPosition = new Vector2D(200, 600);
     
