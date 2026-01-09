@@ -28,8 +28,8 @@ export const TENTACLE = {
 export const TIME_DILATION = {
   MIN_SCALE: 0.15, // Slowest time (bullet time)
   MAX_SCALE: 1.0,  // Normal time
-  SPEED_THRESHOLD_MIN: 50, // Speed where dilation starts
-  SPEED_THRESHOLD_MAX: 300, // Speed for full dilation
+  SPEED_THRESHOLD_MIN: 300, // Speed where dilation starts
+  SPEED_THRESHOLD_MAX: 1000, // Speed for full dilation
   ROTATION_MULTIPLIER: 2.5, // How much rotation affects speed calc
 };
 
