@@ -16,8 +16,16 @@ export class Renderer {
   renderTerrain(terrain, showGrid = false) {
     for (let y = 0; y < terrain.rows; y++) {
       for (let x = 0; x < terrain.cols; x++) {
-        const cellType = terrain.cells[y][x];
-        
+        // Use organic perturbation when enabled by sampling the cell center
+        let cellType;
+        if (terrain.useOrganic) {
+          const worldX = x * terrain.cellSize + terrain.cellSize * 0.5;
+          const worldY = y * terrain.cellSize + terrain.cellSize * 0.5;
+          cellType = terrain.getCellAtPosition(worldX, worldY);
+        } else {
+          cellType = terrain.cells[y][x];
+        }
+
         if (cellType !== TERRAIN_TYPES.AIR) {
           switch (cellType) {
             case TERRAIN_TYPES.SOLID:
