@@ -1,13 +1,14 @@
 import { Terrain } from './Terrain.js';
 import { Vector2D } from '../utils/Vector2D.js';
-import { RENDERING } from '../utils/constants.js';
+import { RENDERING, TERRAIN_TYPES } from '../utils/constants.js';
 
 export class Level {
-  constructor(width, height) {
+  constructor(width, height, useOrganic = false) {
     this.width = width;
     this.height = height;
-    this.terrain = new Terrain(width, height);
+    this.terrain = new Terrain(width, height, useOrganic);
     this.startPosition = new Vector2D(100, 100);
+    this.finishPosition = new Vector2D(width - 100, 100);
     this.bounds = {
       left: 0,
       right: width,
@@ -17,33 +18,52 @@ export class Level {
   }
 
   static createTestLevel() {
-    const level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT);
+    const level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT, true);
     
     // Floor
     const floorStartRow = level.terrain.rows - 3;
-    level.terrain.fillRect(0, floorStartRow, level.terrain.cols, level.terrain.rows);
+    level.terrain.fillRect(0, floorStartRow, level.terrain.cols, level.terrain.rows, TERRAIN_TYPES.SOLID);
     
     // Left wall
-    level.terrain.fillRect(0, 0, 2, level.terrain.rows);
+    level.terrain.fillRect(0, 0, 2, level.terrain.rows, TERRAIN_TYPES.SOLID);
     
     // Right wall
-    level.terrain.fillRect(level.terrain.cols - 2, 0, level.terrain.cols, level.terrain.rows);
+    level.terrain.fillRect(level.terrain.cols - 2, 0, level.terrain.cols, level.terrain.rows, TERRAIN_TYPES.SOLID);
     
     // Ceiling
-    level.terrain.fillRect(0, 0, level.terrain.cols, 2);
+    level.terrain.fillRect(0, 0, level.terrain.cols, 2, TERRAIN_TYPES.SOLID);
     
     // Platform (moved left)
-    level.terrain.fillRect(6, 10, 16, 12);
+    level.terrain.fillRect(6, 10, 16, 12, TERRAIN_TYPES.SOLID);
     
-    // Another platform (moved left)
-    level.terrain.fillRect(3, 15, 13, 17);
+    // Slippery platform
+    level.terrain.fillRect(3, 15, 13, 17, TERRAIN_TYPES.SLIPPERY);
     
     level.startPosition = new Vector2D(200, 600);
+    level.finishPosition = new Vector2D(1000, 200);
     
     return level;
   }
 
   isOutOfBounds(position) {
     return position.y > this.bounds.bottom;
+  }
+
+  toJSON() {
+    return {
+      width: this.width,
+      height: this.height,
+      terrain: this.terrain.toJSON(),
+      startPosition: { x: this.startPosition.x, y: this.startPosition.y },
+      finishPosition: { x: this.finishPosition.x, y: this.finishPosition.y }
+    };
+  }
+
+  static fromJSON(data) {
+    const level = new Level(data.width, data.height, data.terrain.useOrganic);
+    level.terrain = Terrain.fromJSON(data.terrain, data.width, data.height);
+    level.startPosition = new Vector2D(data.startPosition.x, data.startPosition.y);
+    level.finishPosition = new Vector2D(data.finishPosition.x, data.finishPosition.y);
+    return level;
   }
 }

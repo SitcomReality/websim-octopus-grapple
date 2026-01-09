@@ -1,5 +1,5 @@
 import { Vector2D } from '../utils/Vector2D.js';
-import { COLLISION } from '../utils/constants.js';
+import { COLLISION, TERRAIN_TYPES } from '../utils/constants.js';
 
 export class CollisionDetector {
   constructor(terrain) {
@@ -19,7 +19,8 @@ export class CollisionDetector {
       const checkX = pos.x + Math.cos(angle) * radius;
       const checkY = pos.y + Math.sin(angle) * radius;
 
-      if (this.terrain.getCellAtPosition(checkX, checkY)) {
+      const terrainType = this.terrain.getCellAtPosition(checkX, checkY);
+      if (terrainType !== TERRAIN_TYPES.AIR) {
         const cellX = Math.floor(checkX / this.terrain.cellSize);
         const cellY = Math.floor(checkY / this.terrain.cellSize);
         const cellCenterX = (cellX + 0.5) * this.terrain.cellSize;
@@ -58,6 +59,11 @@ export class CollisionDetector {
   }
 
   checkTentacleTerrain(tentaclePos) {
-    return this.terrain.getCellAtPosition(tentaclePos.x, tentaclePos.y);
+    const terrainType = this.terrain.getCellAtPosition(tentaclePos.x, tentaclePos.y);
+    return {
+      hit: terrainType !== 0,
+      canAttach: terrainType === 1 || terrainType === 2,
+      isSlippery: terrainType === 2
+    };
   }
 }

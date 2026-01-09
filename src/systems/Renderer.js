@@ -1,4 +1,4 @@
-import { RENDERING, CONTROLS } from '../utils/constants.js';
+import { RENDERING, CONTROLS, TERRAIN_TYPES, EDITOR } from '../utils/constants.js';
 
 export class Renderer {
   constructor(canvas) {
@@ -13,11 +13,24 @@ export class Renderer {
     this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  renderTerrain(terrain) {
-    this.ctx.fillStyle = RENDERING.TERRAIN_COLOR;
+  renderTerrain(terrain, showGrid = false) {
     for (let y = 0; y < terrain.rows; y++) {
       for (let x = 0; x < terrain.cols; x++) {
-        if (terrain.cells[y][x]) {
+        const cellType = terrain.cells[y][x];
+        
+        if (cellType !== TERRAIN_TYPES.AIR) {
+          switch (cellType) {
+            case TERRAIN_TYPES.SOLID:
+              this.ctx.fillStyle = RENDERING.TERRAIN_COLOR;
+              break;
+            case TERRAIN_TYPES.SLIPPERY:
+              this.ctx.fillStyle = RENDERING.TERRAIN_SLIPPERY_COLOR;
+              break;
+            case TERRAIN_TYPES.NON_ATTACHABLE:
+              this.ctx.fillStyle = RENDERING.TERRAIN_NON_ATTACHABLE_COLOR;
+              break;
+          }
+          
           this.ctx.fillRect(
             x * terrain.cellSize,
             y * terrain.cellSize,
@@ -27,6 +40,46 @@ export class Renderer {
         }
       }
     }
+
+    // Draw grid in editor mode
+    if (showGrid) {
+      this.ctx.strokeStyle = `rgba(255, 255, 255, ${EDITOR.GRID_OPACITY})`;
+      this.ctx.lineWidth = 1;
+      
+      for (let x = 0; x <= terrain.cols; x++) {
+        this.ctx.beginPath();
+        this.ctx.moveTo(x * terrain.cellSize, 0);
+        this.ctx.lineTo(x * terrain.cellSize, terrain.rows * terrain.cellSize);
+        this.ctx.stroke();
+      }
+      
+      for (let y = 0; y <= terrain.rows; y++) {
+        this.ctx.beginPath();
+        this.ctx.moveTo(0, y * terrain.cellSize);
+        this.ctx.lineTo(terrain.cols * terrain.cellSize, y * terrain.cellSize);
+        this.ctx.stroke();
+      }
+    }
+  }
+
+  renderEntities(level) {
+    // Render start position
+    this.ctx.fillStyle = RENDERING.START_COLOR;
+    this.ctx.beginPath();
+    this.ctx.arc(level.startPosition.x, level.startPosition.y, 15, 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.strokeStyle = '#000';
+    this.ctx.lineWidth = 2;
+    this.ctx.stroke();
+    
+    // Render finish position
+    this.ctx.fillStyle = RENDERING.FINISH_COLOR;
+    this.ctx.beginPath();
+    this.ctx.arc(level.finishPosition.x, level.finishPosition.y, 20, 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.strokeStyle = '#000';
+    this.ctx.lineWidth = 2;
+    this.ctx.stroke();
   }
 
   renderFishbowl(fishbowl) {

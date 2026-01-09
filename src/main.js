@@ -1,18 +1,81 @@
 import { Game } from './core/Game.js';
+import { MainMenu } from './ui/MainMenu.js';
+import { LevelEditor } from './ui/LevelEditor.js';
+import { Level } from './level/Level.js';
 
 const canvas = document.getElementById('game-canvas');
-const game = new Game(canvas);
+let currentMode = null; // 'game', 'editor', 'menu'
+let game = null;
+let editor = null;
+let menu = null;
 
 let lastTime = 0;
+
+function startGame(levelIndex) {
+  currentMode = 'game';
+  game = new Game(canvas);
+  
+  // Handle ESC to return to menu
+  const escHandler = (e) => {
+    if (e.key === 'Escape') {
+      window.removeEventListener('keydown', escHandler);
+      game = null;
+      showMenu();
+    }
+  };
+  window.addEventListener('keydown', escHandler);
+}
+
+function startEditor() {
+  currentMode = 'editor';
+  editor = new LevelEditor(canvas, () => {
+    editor = null;
+    showMenu();
+  });
+}
+
+function loadCustomLevel(levelData) {
+  currentMode = 'game';
+  const level = Level.fromJSON(levelData);
+  game = new Game(canvas);
+  game.level = level;
+  game.fishbowl.position = level.startPosition.clone();
+  game.collisionDetector.terrain = level.terrain;
+  
+  const escHandler = (e) => {
+    if (e.key === 'Escape') {
+      window.removeEventListener('keydown', escHandler);
+      game = null;
+      showMenu();
+    }
+  };
+  window.addEventListener('keydown', escHandler);
+}
+
+function showMenu() {
+  currentMode = 'menu';
+  if (!menu) {
+    menu = new MainMenu(startGame, startEditor, loadCustomLevel);
+  } else {
+    menu.show();
+  }
+}
 
 function gameLoop(currentTime) {
   const dt = Math.min((currentTime - lastTime) / 1000, 0.1);
   lastTime = currentTime;
 
-  game.update(dt);
-  game.render();
+  if (currentMode === 'game' && game) {
+    game.update(dt);
+    game.render();
+  } else if (currentMode === 'editor' && editor) {
+    editor.update();
+    editor.render();
+  }
 
   requestAnimationFrame(gameLoop);
 }
 
+// Start with menu
+showMenu();
 requestAnimationFrame(gameLoop);

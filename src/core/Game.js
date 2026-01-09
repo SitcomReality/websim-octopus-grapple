@@ -82,8 +82,12 @@ export class Game {
     if (this.tentacle.isActive && !this.tentacle.isAttached) {
       const stillFlying = this.tentacle.updateFlying(this.fishbowl.position, scaledDt);
       if (stillFlying) {
-        if (this.collisionDetector.checkTentacleTerrain(this.tentacle.position)) {
-          this.tentacle.attach(this.tentacle.position);
+        const collision = this.collisionDetector.checkTentacleTerrain(this.tentacle.position);
+        if (collision.hit && collision.canAttach) {
+          this.tentacle.attach(this.tentacle.position, this.fishbowl.facingRight, collision.isSlippery);
+        } else if (collision.hit && !collision.canAttach) {
+          // Hit non-attachable terrain, retract
+          this.tentacle.detach();
         }
       }
     }
@@ -143,11 +147,20 @@ export class Game {
   render() {
     this.renderer.clear();
     this.renderer.renderTerrain(this.level.terrain);
+    this.renderer.renderEntities(this.level);
     this.renderer.renderFishbowl(this.fishbowl);
     this.renderer.renderTentacle(this.tentacle, this.fishbowl);
     
     if (!this.tentacle.isActive) {
       this.renderer.renderReticle(this.fishbowl, this.reticleAngle);
+    }
+
+    // Check if reached finish
+    const distToFinish = this.fishbowl.position.distance(this.level.finishPosition);
+    if (distToFinish < 30) {
+      const debugInfo = 'LEVEL COMPLETE! Press ESC for menu';
+      this.renderer.renderDebug(debugInfo);
+      return;
     }
 
     // Debug info

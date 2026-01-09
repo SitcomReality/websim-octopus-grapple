@@ -26,6 +26,11 @@ export class TentacleControl {
       tentacle.extendTentacle(dt);
     }
     
+    // Slippery surfaces cause the tentacle to slowly slide/extend
+    if (tentacle.isSlippery) {
+      tentacle.targetLength = Math.min(TENTACLE.MAX_LENGTH, tentacle.targetLength + TENTACLE.SLIP_SPEED * dt);
+    }
+    
     // Apply spring force
     const lengthDiff = currentLength - tentacle.targetLength;
     const toAttach = tentacle.attachPoint.subtract(fishbowl.position);

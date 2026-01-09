@@ -21,12 +21,12 @@ export class Tentacle {
     this.targetLength = maxLength;
   }
 
-  attach(point, facingAtAttach = true) {
+  attach(point, facingAtAttach = true, isSlippery = false) {
     this.isAttached = true;
     this.attachPoint = point.clone();
     this.targetLength = this.currentLength;
-    // remember which way the fishbowl was facing when attachment occurred
     this.attachedFacing = !!facingAtAttach;
+    this.isSlippery = isSlippery;
   }
 
   detach() {
