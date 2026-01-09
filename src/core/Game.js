@@ -37,8 +37,8 @@ export class Game {
   update(dt) {
     if (this.gameOver) return;
 
-    // Update time dilation
-    this.timeController.update(this.fishbowl.velocity, this.fishbowl.angularVelocity);
+    // Update time dilation; if tentacle is attached, time is eased back toward 1.0
+    this.timeController.update(this.fishbowl.velocity, this.fishbowl.angularVelocity, this.tentacle.isAttached);
     const timeScale = this.timeController.getTimeScale();
     const scaledDt = dt * timeScale;
 
