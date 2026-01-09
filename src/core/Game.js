@@ -126,8 +126,8 @@ export class Game {
   render() {
     this.renderer.clear();
     this.renderer.renderTerrain(this.level.terrain);
-    this.renderer.renderTentacle(this.tentacle, this.fishbowl);
     this.renderer.renderFishbowl(this.fishbowl);
+    this.renderer.renderTentacle(this.tentacle, this.fishbowl);
     
     if (!this.tentacle.isActive) {
       this.renderer.renderReticle(this.fishbowl, this.reticleAngle);
