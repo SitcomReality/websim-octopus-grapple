@@ -61,22 +61,24 @@ export class Renderer {
 
     this.ctx.strokeStyle = RENDERING.TENTACLE_COLOR;
     this.ctx.lineWidth = 3;
+
+    // Draw the tentacle line first
     this.ctx.beginPath();
     this.ctx.moveTo(fishbowl.position.x, fishbowl.position.y);
-    
     if (tentacle.isAttached) {
       this.ctx.lineTo(tentacle.attachPoint.x, tentacle.attachPoint.y);
-      
-      // Attachment point
+    } else {
+      this.ctx.lineTo(tentacle.position.x, tentacle.position.y);
+    }
+    this.ctx.stroke();
+
+    // If attached, draw the attachment marker as a filled circle on top
+    if (tentacle.isAttached) {
       this.ctx.fillStyle = RENDERING.TENTACLE_COLOR;
       this.ctx.beginPath();
       this.ctx.arc(tentacle.attachPoint.x, tentacle.attachPoint.y, 5, 0, Math.PI * 2);
       this.ctx.fill();
-    } else {
-      this.ctx.lineTo(tentacle.position.x, tentacle.position.y);
     }
-    
-    this.ctx.stroke();
   }
 
   renderReticle(fishbowl, reticleAngle) {
