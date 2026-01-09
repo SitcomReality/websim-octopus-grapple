@@ -56,7 +56,7 @@ export class TentacleControl {
       fishbowl.velocity = fishbowl.velocity.multiply(0.7);
     }
     
-    fishbowl.angularVelocity *= 0.5;
+    fishbowl.angularVelocity *= 3;
     tentacle.detach();
   }
 }
