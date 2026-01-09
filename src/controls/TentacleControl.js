@@ -47,9 +47,9 @@ export class TentacleControl {
 
   static disconnect(fishbowl, tentacle, catapult = true) {
     if (catapult && tentacle.isAttached) {
-      // Keep current velocity (catapult effect)
+      // Yeet in the direction of momentum with a boost (catapult effect)
       const currentVel = fishbowl.velocity;
-      const boost = currentVel.normalize().multiply(currentVel.magnitude() * 0.3);
+      const boost = currentVel.normalize().multiply(currentVel.magnitude() * 0.5);
       fishbowl.velocity = currentVel.add(boost);
     } else {
       // Gentle disconnect - dampen velocity

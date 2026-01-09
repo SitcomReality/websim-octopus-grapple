@@ -61,13 +61,15 @@ export class Game {
       this.fishbowl.setFacingDirection(true);
     }
 
-    // Handle tentacle firing
+    // Handle input states
     const firePressed = this.input.isFire();
+    const jumpPressed = this.input.isJump();
+
+    // Handle tentacle firing
     if (firePressed && !this.prevFirePressed && !this.tentacle.isActive) {
       const worldAngle = this.fishbowl.facingRight ? this.reticleAngle : Math.PI - this.reticleAngle;
       this.tentacle.launch(this.fishbowl.position, worldAngle, TENTACLE.MAX_LENGTH);
     }
-    this.prevFirePressed = firePressed;
 
     // Update tentacle
     if (this.tentacle.isActive && !this.tentacle.isAttached) {
@@ -84,13 +86,11 @@ export class Game {
       TentacleControl.apply(this.fishbowl, this.tentacle, this.input, scaledDt);
       
       // Handle disconnect
-      const jumpPressed = this.input.isJump();
       if (jumpPressed && !this.prevJumpPressed) {
         TentacleControl.disconnect(this.fishbowl, this.tentacle, false);
       } else if (firePressed && !this.prevFirePressed) {
         TentacleControl.disconnect(this.fishbowl, this.tentacle, true);
       }
-      this.prevJumpPressed = jumpPressed;
       
       this.physics.applyFriction(this.fishbowl, PHYSICS.TENTACLE_FRICTION);
       this.physics.applyAngularFriction(this.fishbowl, 0.95);
@@ -117,6 +117,10 @@ export class Game {
     if (this.level.isOutOfBounds(this.fishbowl.position)) {
       this.gameOver = true;
     }
+
+    // Store input states for next frame
+    this.prevFirePressed = firePressed;
+    this.prevJumpPressed = jumpPressed;
   }
 
   render() {
