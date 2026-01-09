@@ -109,64 +109,47 @@ export class Terrain {
     return TERRAIN_TYPES.AIR;
   }
 
-  // Get the collision normal for a point inside the terrain
-  // Returns vector pointing OUT of the terrain
+  // Get the collision normal for a point (usually center of entity)
+  // Returns vector pointing OUT of the terrain toward air
   getNormalAtPosition(worldX, worldY) {
-    const approximateX = Math.floor(worldX / this.cellSize);
-    const approximateY = Math.floor(worldY / this.cellSize);
+    const approxX = Math.floor(worldX / this.cellSize);
+    const approxY = Math.floor(worldY / this.cellSize);
     const pos = new Vector2D(worldX, worldY);
 
     let bestDist = Infinity;
     let bestNormal = new Vector2D(0, -1);
+    let foundEdge = false;
 
-    // Check 3x3 neighborhood
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const cx = approximateX + dx;
-        const cy = approximateY + dy;
-        
-        const type = this.getCell(cx, cy);
-        if (type !== TERRAIN_TYPES.AIR) {
+    // Search expanding squares to find the nearest air boundary
+    for (let r = 0; r <= 3; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+          
+          const cx = approxX + dx;
+          const cy = approxY + dy;
+          if (this.getCell(cx, cy) === TERRAIN_TYPES.AIR) continue;
+
           const quad = this.getCellQuad(cx, cy);
           if (!quad) continue;
 
-          // Check each edge of the quad
-          // If the neighbor across that edge is AIR, it's a boundary edge
-          // If the neighbor is SOLID, it's internal, ignore it
-          
-          const neighbors = [
-             { x: 0, y: -1 }, // Top edge neighbor
-             { x: 1, y: 0 },  // Right edge neighbor
-             { x: 0, y: 1 },  // Bottom edge neighbor
-             { x: -1, y: 0 }  // Left edge neighbor
-          ];
-
+          const neighbors = [{x:0,y:-1}, {x:1,y:0}, {x:0,y:1}, {x:-1,y:0}];
           for (let i = 0; i < 4; i++) {
-            const nx = cx + neighbors[i].x;
-            const ny = cy + neighbors[i].y;
-            
-            // If neighbor is air (or boundary), this edge is collidable
-            if (this.getCell(nx, ny) === TERRAIN_TYPES.AIR) {
+            if (this.getCell(cx + neighbors[i].x, cy + neighbors[i].y) === TERRAIN_TYPES.AIR) {
               const p1 = quad[i];
               const p2 = quad[(i + 1) % 4];
-              
-              // Distance from point to line segment
               const dist = this.pointToSegmentDistance(pos, p1, p2);
-              
               if (dist < bestDist) {
                 bestDist = dist;
-                // Normal is perpendicular to edge (p2 - p1)
                 const edge = p2.subtract(p1);
-                // We want normal pointing OUT of the cell.
-                // Polygon winding is Clockwise (TopLeft -> TopRight -> BotRight -> BotLeft)? 
-                // Let's check: (0,0) -> (1,0) -> (1,1) -> (0,1). Yes, CW.
-                // Normal for CW edge (dx, dy) pointing out is (-dy, dx).
                 bestNormal = new Vector2D(-edge.y, edge.x).normalize();
+                foundEdge = true;
               }
             }
           }
         }
       }
+      if (foundEdge) break;
     }
     
     return bestNormal;

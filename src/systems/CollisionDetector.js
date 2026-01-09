@@ -7,63 +7,116 @@ export class CollisionDetector {
   }
 
   checkFishbowlTerrain(fishbowl) {
-    const pos = fishbowl.position;
     const radius = fishbowl.radius;
-    let collision = null;
     let isGrounded = false;
+    let hasCollided = false;
 
-    // Check multiple points around the fishbowl
-    const checkPoints = 8;
-    for (let i = 0; i < checkPoints; i++) {
-      const angle = (Math.PI * 2 * i) / checkPoints;
-      const checkX = pos.x + Math.cos(angle) * radius;
-      const checkY = pos.y + Math.sin(angle) * radius;
+    // Run resolution multiple times per frame for stability in corners
+    const iterations = 4;
+    for (let it = 0; it < iterations; it++) {
+      const pos = fishbowl.position;
+      const approxX = Math.floor(pos.x / this.terrain.cellSize);
+      const approxY = Math.floor(pos.y / this.terrain.cellSize);
 
-      const terrainType = this.terrain.getCellAtPosition(checkX, checkY);
-      if (terrainType !== TERRAIN_TYPES.AIR) {
-        const cellX = Math.floor(checkX / this.terrain.cellSize);
-        const cellY = Math.floor(checkY / this.terrain.cellSize);
-        const cellCenterX = (cellX + 0.5) * this.terrain.cellSize;
-        const cellCenterY = (cellY + 0.5) * this.terrain.cellSize;
+      let deepestCollision = null;
+      let maxPenetration = -Infinity;
 
-        // Get normal from the terrain geometry (handles organic shapes)
-        const normal = this.terrain.getNormalAtPosition(checkX, checkY);
-        
-        // Check if this is a ground collision (normal pointing upward)
-        if (normal.y < -0.5) {
-          isGrounded = true;
+      // Check 3x3 neighborhood for colliding edges
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const cx = approxX + dx;
+          const cy = approxY + dy;
+          
+          const type = this.terrain.getCell(cx, cy);
+          if (type === TERRAIN_TYPES.AIR) continue;
+
+          const quad = this.terrain.getCellQuad(cx, cy);
+          if (!quad) continue;
+
+          // Check each of the 4 edges
+          const neighbors = [{x:0,y:-1}, {x:1,y:0}, {x:0,y:1}, {x:-1,y:0}];
+          for (let i = 0; i < 4; i++) {
+            const nx = cx + neighbors[i].x;
+            const ny = cy + neighbors[i].y;
+            
+            // Only collide with boundary edges (facing air)
+            if (this.terrain.getCell(nx, ny) === TERRAIN_TYPES.AIR) {
+              const p1 = quad[i];
+              const p2 = quad[(i + 1) % 4];
+              
+              const collision = this.checkCircleSegment(pos, radius, p1, p2);
+              if (collision && collision.penetration > maxPenetration) {
+                maxPenetration = collision.penetration;
+                deepestCollision = collision;
+              }
+            }
+          }
         }
+      }
 
-        // For organic terrain, calculation of exact penetration is complex.
-        // We approximate it using the distance to the edge, but we need to ensure we push out enough.
-        // Since we are detecting collision at the rim (radius), any hit means we are slightly inside.
-        // We can use a fixed small push or try to calculate depth.
-        // For robustness in this loop, we just push back along normal.
-        
-        // However, we want to maintain the "circle" collision feel.
-        // If we just push along normal, we assume we hit a flat wall.
-        
-        collision = {
-          normal,
-          point: new Vector2D(checkX, checkY),
-          penetration: 1.0 // Incremental push-out, physics engine will resolve iteratively
-        };
-
-        // Resolve collision
-        fishbowl.position = fishbowl.position.add(normal.multiply(collision.penetration + 0.5));
+      if (deepestCollision) {
+        hasCollided = true;
+        // Resolve position
+        fishbowl.position = fishbowl.position.add(deepestCollision.normal.multiply(deepestCollision.penetration));
         
         // Reflect velocity
-        const dotProduct = fishbowl.velocity.dot(normal);
-        if (dotProduct < 0) {
-          fishbowl.velocity = fishbowl.velocity.subtract(
-            normal.multiply(dotProduct * (1 + COLLISION.BOUNCE_DAMPING))
-          );
+        const dot = fishbowl.velocity.dot(deepestCollision.normal);
+        if (dot < 0) {
+          const response = deepestCollision.normal.multiply(-dot * (1 + COLLISION.BOUNCE_DAMPING));
+          fishbowl.velocity = fishbowl.velocity.add(response);
         }
+
+        // Grounding check
+        if (deepestCollision.normal.y < -0.6) {
+          isGrounded = true;
+        }
+      } else {
+        // No collisions this iteration, can stop early
+        break;
       }
     }
 
+    // Secondary check: if the center is still inside solid terrain despite resolution, 
+    // it's "stuck". We need to teleport to the nearest air cell or push hard.
+    if (this.terrain.getCellAtPosition(fishbowl.position.x, fishbowl.position.y) !== TERRAIN_TYPES.AIR) {
+      const escapeNormal = this.terrain.getNormalAtPosition(fishbowl.position.x, fishbowl.position.y);
+      fishbowl.position = fishbowl.position.add(escapeNormal.multiply(2)); // Small nudge
+    }
+
     fishbowl.setGrounded(isGrounded);
-    return collision;
+    return hasCollided;
+  }
+
+  checkCircleSegment(circlePos, radius, p1, p2) {
+    const line = p2.subtract(p1);
+    const lineLenSq = line.x * line.x + line.y * line.y;
+    if (lineLenSq === 0) return null;
+
+    // Project circle center onto line
+    let t = ((circlePos.x - p1.x) * line.x + (circlePos.y - p1.y) * line.y) / lineLenSq;
+    t = Math.max(0, Math.min(1, t));
+    
+    const closest = new Vector2D(p1.x + t * line.x, p1.y + t * line.y);
+    const dist = circlePos.distance(closest);
+
+    if (dist < radius) {
+      // Normal points from closest point towards circle center
+      let normal;
+      if (dist < 0.0001) {
+        // Circle center is exactly on the line, use edge normal
+        normal = new Vector2D(-line.y, line.x).normalize();
+      } else {
+        normal = circlePos.subtract(closest).divide(dist);
+      }
+
+      return {
+        normal,
+        penetration: radius - dist + 0.1, // Slight buffer
+        point: closest
+      };
+    }
+
+    return null;
   }
 
   checkTentacleTerrain(tentaclePos) {
