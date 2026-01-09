@@ -8,15 +8,13 @@ export class TentacleControl {
     const currentLength = tentacle.getCurrentLength(fishbowl.position);
     const angle = tentacle.getAngle(fishbowl.position);
     
-    // Swing control
+    // Swing control (do not change facing while attached)
     if (input.isLeft()) {
       fishbowl.angularVelocity += PHYSICS.SWING_TORQUE * dt / (currentLength * currentLength);
-      fishbowl.setFacingDirection(false);
     }
     
     if (input.isRight()) {
       fishbowl.angularVelocity -= PHYSICS.SWING_TORQUE * dt / (currentLength * currentLength);
-      fishbowl.setFacingDirection(true);
     }
     
     // Contract/extend

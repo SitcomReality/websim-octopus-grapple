@@ -56,11 +56,14 @@ export class Game {
       );
     }
 
-    // Flip facing immediately when pressing left/right so the reticle moves sides
-    if (this.input.isLeft() && this.fishbowl.facingRight) {
-      this.fishbowl.setFacingDirection(false);
-    } else if (this.input.isRight() && !this.fishbowl.facingRight) {
-      this.fishbowl.setFacingDirection(true);
+    // Flip facing immediately when pressing left/right so the reticle moves sides,
+    // but only when there's no tentacle attachment.
+    if (!this.tentacle.isAttached) {
+      if (this.input.isLeft() && this.fishbowl.facingRight) {
+        this.fishbowl.setFacingDirection(false);
+      } else if (this.input.isRight() && !this.fishbowl.facingRight) {
+        this.fishbowl.setFacingDirection(true);
+      }
     }
 
     // Handle input states
