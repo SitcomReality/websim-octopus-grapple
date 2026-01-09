@@ -39,7 +39,9 @@ export class TentacleControl {
     fishbowl.velocity = fishbowl.velocity.add(swingVelocity.multiply(dt * 0.5));
     
     // Update angular velocity based on gravity
-    const gravityTorque = -Math.sin(angle) * PHYSICS.GRAVITY / currentLength;
+    // Using cos(angle) because in screen coords (Y down), angle PI/2 is Down.
+    // Torque should be 0 at PI/2, positive at 0 (Right), and negative at PI (Left).
+    const gravityTorque = Math.cos(angle) * PHYSICS.GRAVITY / currentLength;
     fishbowl.angularVelocity += gravityTorque * dt;
   }
 
