@@ -25,8 +25,12 @@ export class BackgroundSystem {
     layers.forEach((layer, layerIndex) => {
       for (let i = 0; i < layer.count; i++) {
         const x = rng.range(0, levelWidth);
-        const baseHeight = rng.range(150, 250) * layer.scale;
-        const width = rng.range(40, 70) * layer.scale;
+        // Make max tree height much larger so close layers can approach the canvas height.
+        // Scale the maximum by layer.scale so closer layers (larger scale) produce taller trees.
+        const maxPossible = Math.max(250, RENDERING.CANVAS_HEIGHT * 0.9 * layer.scale);
+        const baseHeight = rng.range(150, maxPossible);
+        // Widen possible trunk width so larger trees feel substantial.
+        const width = rng.range(40, 120) * layer.scale;
         
         this.trees.push({
           x: x,
