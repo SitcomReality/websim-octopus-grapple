@@ -60,7 +60,6 @@ export class Game {
     this.backgroundSystem.update(dt, timeScale);
 
     // Handle reticle aiming logic based on state
-    const timeScale = this.timeController.getTimeScale();
     const isSlowMo = timeScale < 0.98; // Margin for floating point
     const isGroundedNoTentacle = this.fishbowl.isGrounded && !this.tentacle.isActive;
     const canManualAim = isSlowMo || isGroundedNoTentacle;
