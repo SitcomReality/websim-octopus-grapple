@@ -42,7 +42,7 @@ export class Level {
     level.terrain.fillRect(40, 8, 50, 10, TERRAIN_TYPES.SOLID);
     level.terrain.fillRect(35, 15, 38, 18, TERRAIN_TYPES.NON_ATTACHABLE);
 
-    level.startPosition = new Vector2D(200, 600);
+    level.startPosition = new Vector2D(120, 80);
     level.finishPosition = new Vector2D(width - 200, 200);
     
     return level;
