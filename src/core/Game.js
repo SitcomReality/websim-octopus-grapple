@@ -68,13 +68,13 @@ export class Game {
       if (this.input.isUp()) {
         this.reticleAngle = Math.max(
           CONTROLS.RETICLE_MIN_ANGLE,
-          this.reticleAngle - CONTROLS.RETICLE_ROTATION_SPEED * dt
+          this.reticleAngle - CONTROLS.RETICLE_ROTATION_SPEED * scaledDt
         );
       }
       if (this.input.isDown()) {
         this.reticleAngle = Math.min(
           CONTROLS.RETICLE_MAX_ANGLE,
-          this.reticleAngle + CONTROLS.RETICLE_ROTATION_SPEED * dt
+          this.reticleAngle + CONTROLS.RETICLE_ROTATION_SPEED * scaledDt
         );
       }
     } else if (!this.fishbowl.isGrounded && !this.tentacle.isActive) {
@@ -83,8 +83,8 @@ export class Game {
     }
 
     // Flip facing immediately when pressing left/right so the reticle moves sides,
-    // but only when there's no tentacle attachment.
-    if (!this.tentacle.isAttached) {
+    // but only when manual aiming is allowed (prevents competing updates causing jitter).
+    if (canManualAim && !this.tentacle.isAttached) {
       if (this.input.isLeft() && this.fishbowl.facingRight) {
         this.fishbowl.setFacingDirection(false);
       } else if (this.input.isRight() && !this.fishbowl.facingRight) {
