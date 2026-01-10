@@ -59,18 +59,28 @@ export class Game {
     // Update Background
     this.backgroundSystem.update(dt, timeScale);
 
-    // Handle reticle aiming
-    if (this.input.isUp()) {
-      this.reticleAngle = Math.max(
-        CONTROLS.RETICLE_MIN_ANGLE,
-        this.reticleAngle - CONTROLS.RETICLE_ROTATION_SPEED * dt
-      );
-    }
-    if (this.input.isDown()) {
-      this.reticleAngle = Math.min(
-        CONTROLS.RETICLE_MAX_ANGLE,
-        this.reticleAngle + CONTROLS.RETICLE_ROTATION_SPEED * dt
-      );
+    // Handle reticle aiming logic based on state
+    const timeScale = this.timeController.getTimeScale();
+    const isSlowMo = timeScale < 0.98; // Margin for floating point
+    const isGroundedNoTentacle = this.fishbowl.isGrounded && !this.tentacle.isActive;
+    const canManualAim = isSlowMo || isGroundedNoTentacle;
+
+    if (canManualAim) {
+      if (this.input.isUp()) {
+        this.reticleAngle = Math.max(
+          CONTROLS.RETICLE_MIN_ANGLE,
+          this.reticleAngle - CONTROLS.RETICLE_ROTATION_SPEED * dt
+        );
+      }
+      if (this.input.isDown()) {
+        this.reticleAngle = Math.min(
+          CONTROLS.RETICLE_MAX_ANGLE,
+          this.reticleAngle + CONTROLS.RETICLE_ROTATION_SPEED * dt
+        );
+      }
+    } else if (!this.fishbowl.isGrounded && !this.tentacle.isActive) {
+      // Force fixed 45-degree angle when airborne and not in slow-mo
+      this.reticleAngle = -Math.PI / 4;
     }
 
     // Flip facing immediately when pressing left/right so the reticle moves sides,
@@ -149,14 +159,6 @@ export class Game {
       this.gameOver = true;
     }
 
-    // If tentacle was attached last frame but is now detached, and we're airborne,
-    // restore the saved reticle angle so the player keeps their previous aim.
-    if (this.prevTentacleAttached && !this.tentacle.isAttached) {
-      if (!this.fishbowl.isGrounded && this.savedReticleAngle !== null) {
-        this.reticleAngle = this.savedReticleAngle;
-      }
-    }
-
     // Store input states for next frame
     this.prevFirePressed = firePressed;
     this.prevJumpPressed = jumpPressed;
@@ -173,7 +175,9 @@ export class Game {
     this.renderer.renderFishbowl(this.fishbowl, this.camera);
     this.renderer.renderTentacle(this.tentacle, this.fishbowl, this.camera);
     
-    if (!this.tentacle.isActive) {
+    // Show reticle if not flying, OR if in slow-mo while swinging (to allow mid-swing aiming)
+    const isSlowMo = this.timeController.getTimeScale() < 0.98;
+    if (!this.tentacle.isActive || (this.tentacle.isAttached && isSlowMo)) {
       this.renderer.renderReticle(this.fishbowl, this.reticleAngle, this.camera);
     }
 
