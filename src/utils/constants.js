@@ -1,18 +1,21 @@
 export const PHYSICS = {
-  GRAVITY: 980,
-  GROUND_FRICTION: 0.85,
-  AIR_FRICTION: 0.995,
-  TENTACLE_FRICTION: 0.995,
-  GROUND_SCOOT_FORCE: 400,
-  AIR_CONTROL_FORCE: 80,
-  JUMP_FORCE: 350,
-  SWING_TORQUE: 15000,
-  SWING_TANGENTIAL_FORCE: 0.25,
-  SWING_SPRING_FORCE: 500,
-  SWING_GRAVITY_TORQUE_SCALE: 6,
-  SWING_ANGULAR_FRICTION: 0.8,
-  SWING_MIN_LENGTH_CLAMP: 1,
-  MAX_SWING_ANGLE: Math.PI / 4, // 45 degrees
+  GRAVITY: 980,             // General world gravity (px/s^2)
+  GROUND_FRICTION: 0.85,    // Lateral friction when on ground (0-1)
+  AIR_FRICTION: 0.995,      // Drag when flying (0-1)
+  TENTACLE_FRICTION: 0.998, // Drag when swinging (higher = less speed lost)
+  GROUND_SCOOT_FORCE: 400,  // Speed of movement on ground
+  AIR_CONTROL_FORCE: 80,    // Maneuverability in mid-air
+  JUMP_FORCE: 350,          // Strength of ground jump
+  
+  // SWING PHYSICS
+  SWING_TORQUE: 18000,           // Power of lateral swinging via A/D keys (affects angular velocity)
+  SWING_TANGENTIAL_FORCE: 0.35,  // How much swing rotation "pushes" the fishbowl linearly
+  SWING_STIFFNESS: 6.0,          // How hard the rope pulls to maintain target length (Ninja Rope feel)
+  SWING_RADIAL_DAMPING: 0.2,     // Damps movement along the rope radius (reduces 'bounciness' / yo-yo effect)
+  SWING_GRAVITY_TORQUE_SCALE: 7, // How much gravity affects the speed of the swing arc
+  SWING_ANGULAR_FRICTION: 0.92,  // Air resistance specifically for the swinging arc motion
+  SWING_MIN_LENGTH_CLAMP: 5,     // Minimum math distance to avoid gimbal lock/division errors
+  MAX_SWING_ANGLE: Math.PI / 4,  // Clamped visual angle (mostly for logic constraints)
 };
 
 export const FISHBOWL = {
@@ -21,14 +24,14 @@ export const FISHBOWL = {
 };
 
 export const TENTACLE = {
-  MAX_LENGTH: 300,
-  MIN_LENGTH: 30,
-  SPEED: 800,
-  CONTRACT_SPEED: 200,
-  EXTEND_SPEED: 250,
-  SLIP_SPEED: 80,
-  SPRING_CONSTANT: 0.01,
-  DAMPING: 0.97,
+  MAX_LENGTH: 350,        // Max distance you can fire the tentacle
+  MIN_LENGTH: 40,         // Minimum you can contract the rope to
+  SPEED: 1000,            // How fast the rope flies through the air
+  CONTRACT_SPEED: 300,    // Speed of shortening rope with W
+  EXTEND_SPEED: 300,      // Speed of lengthening rope with S
+  SLIP_SPEED: 120,        // Slide speed on slippery terrain
+  SPRING_CONSTANT: 0.05,  // Base elasticity (multiplied by stiffness in physics loop)
+  DAMPING: 0.95,          // General internal damping for the tentacle entity
 };
 
 export const TIME_DILATION = {

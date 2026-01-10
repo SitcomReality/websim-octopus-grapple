@@ -122,6 +122,9 @@ export class Game {
       
       this.physics.applyFriction(this.fishbowl, PHYSICS.TENTACLE_FRICTION);
       this.physics.applyAngularFriction(this.fishbowl, PHYSICS.SWING_ANGULAR_FRICTION);
+      
+      // Still apply gravity during swing to pull you down the arc
+      this.physics.applyGravity(this.fishbowl, scaledDt);
     } else if (this.fishbowl.isGrounded) {
       GroundControl.apply(this.fishbowl, this.input, scaledDt);
       this.physics.applyFriction(this.fishbowl, PHYSICS.GROUND_FRICTION);
