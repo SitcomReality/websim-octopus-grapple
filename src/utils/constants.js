@@ -6,12 +6,12 @@ export const PHYSICS = {
   GROUND_SCOOT_FORCE: 400,
   AIR_CONTROL_FORCE: 80,
   JUMP_FORCE: 350,
-  SWING_TORQUE: 25000,
-  SWING_TANGENTIAL_FORCE: 0.8,
-  SWING_SPRING_FORCE: 250,
-  SWING_GRAVITY_TORQUE_SCALE: 1.2,
-  SWING_ANGULAR_FRICTION: 0.97,
-  SWING_MIN_LENGTH_CLAMP: 20,
+  SWING_TORQUE: 15000,
+  SWING_TANGENTIAL_FORCE: 0.25,
+  SWING_SPRING_FORCE: 500,
+  SWING_GRAVITY_TORQUE_SCALE: 6,
+  SWING_ANGULAR_FRICTION: 0.8,
+  SWING_MIN_LENGTH_CLAMP: 1,
   MAX_SWING_ANGLE: Math.PI / 4, // 45 degrees
 };
 
@@ -25,7 +25,7 @@ export const TENTACLE = {
   MIN_LENGTH: 30,
   SPEED: 800,
   CONTRACT_SPEED: 200,
-  EXTEND_SPEED: 150,
+  EXTEND_SPEED: 250,
   SLIP_SPEED: 80,
   SPRING_CONSTANT: 0.01,
   DAMPING: 0.97,
@@ -34,16 +34,16 @@ export const TENTACLE = {
 export const TIME_DILATION = {
   MIN_SCALE: 0.15, // Slowest time (bullet time)
   MAX_SCALE: 1.0,  // Normal time
-  SPEED_THRESHOLD_MIN: 300, // Speed where dilation starts
-  SPEED_THRESHOLD_MAX: 1000, // Speed for full dilation
+  SPEED_THRESHOLD_MIN: 3000, // Speed where dilation starts
+  SPEED_THRESHOLD_MAX: 10000, // Speed for full dilation
   ROTATION_MULTIPLIER: 2.5, // How much rotation affects speed calc
 };
 
 export const CONTROLS = {
   RETICLE_MIN_ANGLE: -Math.PI / 2, // Straight up
   RETICLE_MAX_ANGLE: Math.PI / 2,  // Straight down
-  RETICLE_ROTATION_SPEED: 3.0,
-  RETICLE_DISTANCE: 50,
+  RETICLE_ROTATION_SPEED: 6,
+  RETICLE_DISTANCE: 100,
 };
 
 export const RENDERING = {
