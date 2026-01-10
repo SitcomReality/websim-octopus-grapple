@@ -40,6 +40,9 @@ export class Game {
     this.savedReticleAngle = null; // stores the reticle angle across launches
     this.prevTentacleAttached = false; // track attach state transitions
     this.gameOver = false;
+
+    // Tracks how long we've been airborne to avoid instant auto-aim on brief ground flickers
+    this.airTime = 0;
     
     this.prevFirePressed = false;
     this.prevJumpPressed = false;
@@ -59,6 +62,13 @@ export class Game {
     // Update Background
     this.backgroundSystem.update(dt, timeScale);
 
+    // Update simple airborne timer (uses previous frame's grounded state)
+    if (this.fishbowl.isGrounded) {
+      this.airTime = 0;
+    } else {
+      this.airTime += dt;
+    }
+
     // Handle reticle aiming logic based on state
     const isSlowMo = timeScale < 0.98; // Margin for floating point
     const isGroundedNoTentacle = this.fishbowl.isGrounded && !this.tentacle.isActive;
@@ -77,9 +87,8 @@ export class Game {
           this.reticleAngle + CONTROLS.RETICLE_ROTATION_SPEED * scaledDt
         );
       }
-    } else if (!this.fishbowl.isGrounded && !this.tentacle.isActive) {
-      // Smoothly return to 45-degree angle when airborne and not in slow-mo
-      // instead of snapping instantly which can highlight grounding flickers.
+    } else if (this.airTime > 0.12 && !this.tentacle.isActive) {
+      // Smoothly return to 45-degree angle only after being clearly airborne
       const targetAngle = -Math.PI / 4;
       const snapSpeed = 15;
       this.reticleAngle += (targetAngle - this.reticleAngle) * snapSpeed * scaledDt;
