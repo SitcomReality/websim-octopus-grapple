@@ -15,22 +15,22 @@ export class BackgroundSystem {
     const rng = new SeededRandom(42);
     this.trees = [];
     
-    // Generate multiple layers
+    // Define layers with explicit spacing to reduce random clustering
     const layers = [
-      { count: levelWidth / 150, speed: 0.2, color: '#1a2632', scale: 0.8, yOffset: 50 },
-      { count: levelWidth / 100, speed: 0.5, color: '#243442', scale: 1.0, yOffset: 20 },
-      { count: levelWidth / 80, speed: 0.8, color: '#2f4252', scale: 1.2, yOffset: -10 }
+      { spacing: 250, speed: 0.2, color: '#1a2632', scale: 0.8, yOffset: 50 },
+      { spacing: 180, speed: 0.5, color: '#243442', scale: 1.0, yOffset: 20 },
+      { spacing: 140, speed: 0.8, color: '#2f4252', scale: 1.2, yOffset: -10 }
     ];
 
-    layers.forEach((layer, layerIndex) => {
-      for (let i = 0; i < layer.count; i++) {
-        const x = rng.range(0, levelWidth);
-        // Make max tree height much larger so close layers can approach the canvas height.
-        // Scale the maximum by layer.scale so closer layers (larger scale) produce taller trees.
-        const maxPossible = Math.max(250, RENDERING.CANVAS_HEIGHT * 0.9 * layer.scale);
-        const baseHeight = rng.range(150, maxPossible);
-        // Widen possible trunk width so larger trees feel substantial.
-        const width = rng.range(40, 120) * layer.scale;
+    layers.forEach((layer) => {
+      // Use a jittered grid approach to ensure trees are distributed fairly evenly
+      for (let xPos = 0; xPos < levelWidth; xPos += layer.spacing) {
+        // Add jitter so it's not a perfect grid, but prevent overlapping within same layer
+        const x = xPos + rng.range(-layer.spacing * 0.3, layer.spacing * 0.3);
+        
+        // Doubled tree height range: original 150-250, now 300-500
+        const baseHeight = rng.range(300, 500) * layer.scale;
+        const width = rng.range(70, 110) * layer.scale;
         
         this.trees.push({
           x: x,
@@ -39,8 +39,9 @@ export class BackgroundSystem {
           height: baseHeight,
           color: layer.color,
           parallax: layer.speed,
-          swayPhase: rng.range(0, Math.PI * 2),
-          swaySpeed: rng.range(0.5, 1.5)
+          // Small individual phase offset for organic variety
+          swayPhase: rng.range(-0.3, 0.3),
+          swaySpeed: 1.2
         });
       }
     });
@@ -62,8 +63,10 @@ export class BackgroundSystem {
       // Optimization: visible check
       if (parallaxX + tree.width < 0 || parallaxX - tree.width > this.canvas.width) return;
 
-      // Calculate sway
-      const sway = Math.sin(this.time * tree.swaySpeed + tree.swayPhase) * 15 * ((tree.height/150) * 0.5);
+      // Calculate sway using a spatial phase based on tree.x 
+      // This makes trees near each other move together as if in the same wind gust
+      const spatialPhase = tree.x * 0.002;
+      const sway = Math.sin(this.time * tree.swaySpeed + spatialPhase + tree.swayPhase) * 25 * (tree.height / 400);
 
       this.ctx.fillStyle = tree.color;
       this.ctx.beginPath();
