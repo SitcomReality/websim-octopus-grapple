@@ -105,10 +105,7 @@ export class Renderer {
     this.ctx.strokeStyle = '#000';
     this.ctx.lineWidth = 2;
     this.ctx.stroke();
-    
-    this.ctx.restore();
-  }
-    
+
     // Render finish position
     this.ctx.fillStyle = RENDERING.FINISH_COLOR;
     this.ctx.beginPath();
@@ -117,6 +114,8 @@ export class Renderer {
     this.ctx.strokeStyle = '#000';
     this.ctx.lineWidth = 2;
     this.ctx.stroke();
+
+    this.ctx.restore();
   }
 
   renderFishbowl(fishbowl, camera) {
