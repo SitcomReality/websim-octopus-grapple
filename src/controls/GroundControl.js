@@ -5,12 +5,10 @@ export class GroundControl {
   static apply(fishbowl, input, dt) {
     if (input.isLeft()) {
       fishbowl.velocity = fishbowl.velocity.add(new Vector2D(-PHYSICS.GROUND_SCOOT_FORCE * dt, 0));
-      fishbowl.setFacingDirection(false);
     }
     
     if (input.isRight()) {
       fishbowl.velocity = fishbowl.velocity.add(new Vector2D(PHYSICS.GROUND_SCOOT_FORCE * dt, 0));
-      fishbowl.setFacingDirection(true);
     }
     
     if (input.isJump()) {

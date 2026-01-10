@@ -83,6 +83,24 @@ export class CollisionDetector {
       fishbowl.position = fishbowl.position.add(escapeNormal.multiply(2)); // Small nudge
     }
 
+    // Secondary grounding check: check a few pixels below the bowl for solid contact
+    // if we didn't just resolve an active collision. This prevents grounding flicker.
+    if (!isGrounded) {
+      const checkDepth = 4;
+      const checkPoints = [
+        new Vector2D(fishbowl.position.x, fishbowl.position.y + fishbowl.radius + checkDepth),
+        new Vector2D(fishbowl.position.x - fishbowl.radius * 0.5, fishbowl.position.y + fishbowl.radius + checkDepth),
+        new Vector2D(fishbowl.position.x + fishbowl.radius * 0.5, fishbowl.position.y + fishbowl.radius + checkDepth)
+      ];
+      
+      for (const p of checkPoints) {
+        if (this.terrain.getCellAtPosition(p.x, p.y) !== TERRAIN_TYPES.AIR) {
+          isGrounded = true;
+          break;
+        }
+      }
+    }
+
     fishbowl.setGrounded(isGrounded);
     return hasCollided;
   }

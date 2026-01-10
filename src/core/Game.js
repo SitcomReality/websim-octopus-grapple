@@ -78,16 +78,19 @@ export class Game {
         );
       }
     } else if (!this.fishbowl.isGrounded && !this.tentacle.isActive) {
-      // Force fixed 45-degree angle when airborne and not in slow-mo
-      this.reticleAngle = -Math.PI / 4;
+      // Smoothly return to 45-degree angle when airborne and not in slow-mo
+      // instead of snapping instantly which can highlight grounding flickers.
+      const targetAngle = -Math.PI / 4;
+      const snapSpeed = 15;
+      this.reticleAngle += (targetAngle - this.reticleAngle) * snapSpeed * scaledDt;
     }
 
-    // Flip facing immediately when pressing left/right so the reticle moves sides,
-    // but only when manual aiming is allowed (prevents competing updates causing jitter).
-    if (canManualAim && !this.tentacle.isAttached) {
-      if (this.input.isLeft() && this.fishbowl.facingRight) {
+    // Centralized facing direction logic when not attached. 
+    // This prevents competing logic in AirControl/GroundControl from causing jitters.
+    if (!this.tentacle.isAttached) {
+      if (this.input.isLeft()) {
         this.fishbowl.setFacingDirection(false);
-      } else if (this.input.isRight() && !this.fishbowl.facingRight) {
+      } else if (this.input.isRight()) {
         this.fishbowl.setFacingDirection(true);
       }
     }
