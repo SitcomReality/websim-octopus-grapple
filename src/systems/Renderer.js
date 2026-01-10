@@ -6,6 +6,7 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.canvas.width = RENDERING.CANVAS_WIDTH;
     this.canvas.height = RENDERING.CANVAS_HEIGHT;
+    this.ctx.imageSmoothingEnabled = false;
   }
 
   clear() {
