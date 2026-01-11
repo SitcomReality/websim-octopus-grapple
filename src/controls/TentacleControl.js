@@ -61,6 +61,32 @@ export class TentacleControl {
     // Update angular velocity based on gravity
     const gravityTorque = Math.cos(angle) * PHYSICS.GRAVITY * PHYSICS.SWING_GRAVITY_TORQUE_SCALE / effectiveLength;
     fishbowl.angularVelocity += gravityTorque * dt;
+
+    // --- Additional settling damping to bleed off residual energy ---
+    // Apply a small continuous damping proportional to angular velocity to reduce oscillation.
+    // This is separate from the coarse angular friction applied globally so swinging will eventually stop.
+    fishbowl.angularVelocity -= fishbowl.angularVelocity * PHYSICS.SWING_SETTLE_DAMPING * dt;
+
+    // If both angular and radial velocities are small (near rest), apply stronger local damping
+    // to bring the fishbowl to a near-motionless vertical hang.
+    if (Math.abs(fishbowl.angularVelocity) < PHYSICS.SWING_ANGULAR_THRESHOLD) {
+      // Dampen angular velocity strongly
+      fishbowl.angularVelocity *= 0.6;
+
+      // Dampen radial velocity (along the rope direction)
+      const toAttachNow = tentacle.attachPoint.subtract(fishbowl.position);
+      const ropeDirNow = toAttachNow.normalize();
+      const radialVelNow = fishbowl.velocity.dot(ropeDirNow);
+      if (Math.abs(radialVelNow) < PHYSICS.SWING_RADIAL_THRESHOLD) {
+        // Apply additional radial damping to remove tiny oscillations
+        const radialDampingForce = ropeDirNow.multiply(-radialVelNow * PHYSICS.SWING_RADIAL_SETTLE);
+        fishbowl.velocity = fishbowl.velocity.add(radialDampingForce.multiply(dt));
+        // Also slightly reduce tangential velocity component to help the bowl hang vertically
+        const tangentNow = new Vector2D(-Math.sin(angle), Math.cos(angle));
+        const tangential = tangentNow.multiply(fishbowl.velocity.dot(tangentNow) * -0.5 * dt);
+        fishbowl.velocity = fishbowl.velocity.add(tangential);
+      }
+    }
   }
 
   static disconnect(fishbowl, tentacle, catapult = true) {
