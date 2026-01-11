@@ -87,6 +87,33 @@ export class Game {
           this.reticleAngle + CONTROLS.RETICLE_ROTATION_SPEED * scaledDt
         );
       }
+    } else {
+      // When airborne and not in manual-aim mode, update the reticle to show the
+      // auto-aim direction based on current velocity so the player sees where
+      // the tentacle would fire.
+      if (!this.fishbowl.isGrounded && !this.tentacle.isActive) {
+        const facing = this.fishbowl.facingRight ? 1 : -1;
+        const vx = this.fishbowl.velocity.x;
+        const vy = this.fishbowl.velocity.y;
+        const epsilon = 1;
+
+        const velAngle = Math.atan2(-vy, facing * Math.max(Math.abs(vx), epsilon));
+        const speed = this.fishbowl.velocity.magnitude();
+
+        const defaultAngleRad = - (AUTO_AIM.DEFAULT_ANGLE_DEG * Math.PI) / 180;
+        const biasRad = - (AUTO_AIM.UPWARD_BIAS_DEG * Math.PI) / 180;
+        const minAngleRad = - (AUTO_AIM.MAX_ANGLE_DEG * Math.PI) / 180;
+        const maxAngleRad = - (AUTO_AIM.MIN_ANGLE_DEG * Math.PI) / 180;
+
+        const tAuto = Math.max(0, Math.min(1, speed / AUTO_AIM.SPEED_FULL));
+        let angleAuto = defaultAngleRad + (velAngle - defaultAngleRad) * tAuto;
+        angleAuto += biasRad;
+        angleAuto = Math.max(minAngleRad, Math.min(maxAngleRad, angleAuto));
+
+        // Smoothly lerp the displayed reticle towards the auto angle for visual stability
+        const smooth = 0.2;
+        this.reticleAngle += (angleAuto - this.reticleAngle) * smooth;
+      }
     }
 
     // Centralized facing direction logic when not attached. 
