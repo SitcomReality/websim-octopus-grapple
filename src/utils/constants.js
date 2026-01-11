@@ -49,6 +49,14 @@ export const CONTROLS = {
   RETICLE_DISTANCE: 100,
 };
 
+export const AUTO_AIM = {
+  DEFAULT_ANGLE_DEG: 45, // Base up-and-forward angle when speed is low
+  SPEED_FULL: 1200,      // Speed at which we fully trust velocity direction
+  UPWARD_BIAS_DEG: 10,   // Extra upward nudge to favor ceilings
+  MIN_ANGLE_DEG: 5,      // Clamp to avoid flat / downward shots
+  MAX_ANGLE_DEG: 80,
+};
+
 export const RENDERING = {
   CANVAS_WIDTH: 1200,
   CANVAS_HEIGHT: 800,
