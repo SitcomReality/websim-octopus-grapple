@@ -21,9 +21,11 @@ export class Tentacle {
     this.targetLength = maxLength;
   }
 
-  attach(point, facingAtAttach = true, isSlippery = false) {
+  attach(point, fishbowlPos, facingAtAttach = true, isSlippery = false) {
     this.isAttached = true;
     this.attachPoint = point.clone();
+    // Re-calculate length based on the actual hit point to prevent cable "slack" jumping
+    this.currentLength = fishbowlPos.distance(this.attachPoint);
     this.targetLength = this.currentLength;
     this.attachedFacing = !!facingAtAttach;
     this.isSlippery = isSlippery;

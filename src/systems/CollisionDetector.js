@@ -137,12 +137,29 @@ export class CollisionDetector {
     return null;
   }
 
-  checkTentacleTerrain(tentaclePos) {
-    const terrainType = this.terrain.getCellAtPosition(tentaclePos.x, tentaclePos.y);
-    return {
-      hit: terrainType !== 0,
-      canAttach: terrainType === 1 || terrainType === 2,
-      isSlippery: terrainType === 2
-    };
+  checkTentacleSegment(p1, p2) {
+    const dist = p1.distance(p2);
+    if (dist < 1) return { hit: false };
+
+    const dir = p2.subtract(p1).normalize();
+    // Step size ensures we don't miss thin terrain or corners
+    const stepSize = 8;
+    const steps = Math.ceil(dist / stepSize);
+
+    for (let i = 0; i <= steps; i++) {
+      const currentDist = Math.min(i * stepSize, dist);
+      const testPos = p1.add(dir.multiply(currentDist));
+      const terrainType = this.terrain.getCellAtPosition(testPos.x, testPos.y);
+      
+      if (terrainType !== TERRAIN_TYPES.AIR) {
+        return {
+          hit: true,
+          canAttach: terrainType === TERRAIN_TYPES.SOLID || terrainType === TERRAIN_TYPES.SLIPPERY,
+          isSlippery: terrainType === TERRAIN_TYPES.SLIPPERY,
+          point: testPos
+        };
+      }
+    }
+    return { hit: false };
   }
 }
