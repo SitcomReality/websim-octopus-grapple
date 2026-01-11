@@ -166,9 +166,10 @@ export class Renderer {
     this.ctx.moveTo(fishbowl.position.x, fishbowl.position.y);
 
     if (tentacle.isAttached && tentacle.attachPoint) {
-      // Draw through wrap points if any
+      // Draw through wrap points in reverse order (from bowl to anchor)
+      // wrapPoints are stored [nearest_to_anchor, ..., nearest_to_bowl]
       if (tentacle.wrapPoints && tentacle.wrapPoints.length > 0) {
-        for (let i = 0; i < tentacle.wrapPoints.length; i++) {
+        for (let i = tentacle.wrapPoints.length - 1; i >= 0; i--) {
           const wp = tentacle.wrapPoints[i];
           this.ctx.lineTo(wp.x, wp.y);
         }

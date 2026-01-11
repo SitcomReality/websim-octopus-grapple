@@ -90,8 +90,8 @@ export class Tentacle {
     if (!this.isAttached || !this.anchorPoint) return;
     if (!terrain) return;
 
-    const STEP = 8;
-    const MIN_WRAP_DISTANCE = 20;
+    const STEP = 4;
+    const MIN_WRAP_DISTANCE = 15;
 
     // --- Wrapping: check segment from fishbowl to current effective anchor ---
     const currentAnchor = this.getEffectiveAttachPoint();
@@ -100,37 +100,53 @@ export class Tentacle {
       const dist = toAnchor.magnitude();
       if (dist > STEP) {
         const dir = toAnchor.normalize();
-        let wrapPoint = null;
+        let hitPoint = null;
 
         for (let d = STEP; d < dist; d += STEP) {
           const pos = fishbowlPos.add(dir.multiply(d));
           const cellType = terrain.getCellAtPosition(pos.x, pos.y);
           if (cellType !== TERRAIN_TYPES.AIR && cellType !== TERRAIN_TYPES.NON_ATTACHABLE) {
-            // Don't place wrap points too close to the bowl or existing wraps
-            const lastRef = this.wrapPoints.length
-              ? this.wrapPoints[this.wrapPoints.length - 1]
-              : this.anchorPoint;
-
-            if (
-              fishbowlPos.distance(pos) > MIN_WRAP_DISTANCE &&
-              lastRef &&
-              lastRef.distance(pos) > MIN_WRAP_DISTANCE
-            ) {
-              wrapPoint = pos;
-            }
+            hitPoint = pos;
             break;
           }
         }
 
-        if (wrapPoint) {
-          this.wrapPoints.push(wrapPoint);
+        if (hitPoint) {
+          // Find the actual corner vertex of the terrain cell hit to make wrapping cleaner
+          const approxX = Math.floor(hitPoint.x / terrain.cellSize);
+          const approxY = Math.floor(hitPoint.y / terrain.cellSize);
+          const quad = terrain.getCellQuad(approxX, approxY);
+          
+          if (quad) {
+            let bestVert = quad[0];
+            let minDist = hitPoint.distance(quad[0]);
+            for (let i = 1; i < 4; i++) {
+              const d = hitPoint.distance(quad[i]);
+              if (d < minDist) {
+                minDist = d;
+                bestVert = quad[i];
+              }
+            }
+            
+            // Nudge the wrap point slightly outward to prevent immediate self-occlusion during unwrap checks
+            const cellCenter = new Vector2D((approxX + 0.5) * terrain.cellSize, (approxY + 0.5) * terrain.cellSize);
+            const nudgeDir = bestVert.subtract(cellCenter).normalize();
+            const finalWrapPoint = bestVert.add(nudgeDir.multiply(2));
+
+            const lastRef = this.wrapPoints.length
+              ? this.wrapPoints[this.wrapPoints.length - 1]
+              : this.anchorPoint;
+            
+            if (lastRef.distance(finalWrapPoint) > MIN_WRAP_DISTANCE && fishbowlPos.distance(finalWrapPoint) > MIN_WRAP_DISTANCE) {
+               this.wrapPoints.push(finalWrapPoint);
+            }
+          }
         }
       }
     }
 
     // --- Unwrapping: if direct line to previous point is clear, remove the last wrap ---
     if (this.wrapPoints.length > 0) {
-      const lastWrap = this.wrapPoints[this.wrapPoints.length - 1];
       const prevRef =
         this.wrapPoints.length > 1
           ? this.wrapPoints[this.wrapPoints.length - 2]
@@ -143,7 +159,7 @@ export class Tentacle {
           const dirPrev = toPrev.normalize();
           let blocked = false;
 
-          for (let d = STEP; d < distPrev; d += STEP) {
+          for (let d = STEP; d < distPrev - STEP; d += STEP) {
             const pos = fishbowlPos.add(dirPrev.multiply(d));
             const cellType = terrain.getCellAtPosition(pos.x, pos.y);
             if (cellType !== TERRAIN_TYPES.AIR && cellType !== TERRAIN_TYPES.NON_ATTACHABLE) {
@@ -152,12 +168,11 @@ export class Tentacle {
             }
           }
 
-          // If the straight segment from bowl to previous reference is clear, unwrap
           if (!blocked) {
             this.wrapPoints.pop();
           }
         } else {
-          // If we're extremely close to the previous reference, also unwrap
+          // If we're extremely close to the previous reference, unwrap
           this.wrapPoints.pop();
         }
       }
