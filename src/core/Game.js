@@ -118,15 +118,19 @@ export class Game {
         const velAngle = Math.atan2(-vy, facing * Math.max(Math.abs(vx), epsilon));
         const speed = this.fishbowl.velocity.magnitude();
 
-        const defaultAngleRad = (AUTO_AIM.DEFAULT_ANGLE_DEG * Math.PI) / 180;
-        const biasRad = (AUTO_AIM.UPWARD_BIAS_DEG * Math.PI) / 180;
-        const minAngleRad = (AUTO_AIM.MIN_ANGLE_DEG * Math.PI) / 180;
-        const maxAngleRad = (AUTO_AIM.MAX_ANGLE_DEG * Math.PI) / 180;
+        // NOTE: screen Y is down-positive, so "upwards" is negative radians.
+        // Flip sign on base angles and set clamp accordingly so airborne shots always aim upward.
+        const defaultAngleRad = - (AUTO_AIM.DEFAULT_ANGLE_DEG * Math.PI) / 180;
+        const biasRad = - (AUTO_AIM.UPWARD_BIAS_DEG * Math.PI) / 180;
+        // Clamp range: more negative = more upward. minClamp = -MAX_ANGLE, maxClamp = -MIN_ANGLE
+        const minAngleRad = - (AUTO_AIM.MAX_ANGLE_DEG * Math.PI) / 180;
+        const maxAngleRad = - (AUTO_AIM.MIN_ANGLE_DEG * Math.PI) / 180;
 
         const t = Math.max(0, Math.min(1, speed / AUTO_AIM.SPEED_FULL));
+        // Blend velocity direction toward the default upward-forward angle
         let angle = defaultAngleRad + (velAngle - defaultAngleRad) * t;
 
-        // Upward bias and clamp
+        // Upward bias (already negative) and clamp to ensure at least MIN_ANGLE above horizontal
         angle += biasRad;
         angle = Math.max(minAngleRad, Math.min(maxAngleRad, angle));
 
