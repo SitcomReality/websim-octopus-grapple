@@ -94,3 +94,12 @@ export const EDITOR = {
   GRID_OPACITY: 0.2,
   BRUSH_SIZE: 1,
 };
+
+export const BACKGROUND = {
+  RAIN_COUNT: 150,
+  RAIN_COLOR: 'rgba(174, 194, 224, 0.4)',
+  RAIN_MIN_SPEED: 700,
+  RAIN_MAX_SPEED: 1100,
+  RAIN_MIN_LENGTH: 10,
+  RAIN_MAX_LENGTH: 25,
+};

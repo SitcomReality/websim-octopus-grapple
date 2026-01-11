@@ -1,5 +1,5 @@
 import { SeededRandom } from '../utils/SeededRandom.js';
-import { RENDERING } from '../utils/constants.js';
+import { RENDERING, BACKGROUND } from '../utils/constants.js';
 
 export class BackgroundSystem {
   constructor(canvas) {
@@ -8,7 +8,23 @@ export class BackgroundSystem {
     this.canvas.width = RENDERING.CANVAS_WIDTH;
     this.canvas.height = RENDERING.CANVAS_HEIGHT;
     this.trees = [];
+    this.rain = [];
     this.time = 0;
+    this.initPrecipitation();
+  }
+
+  initPrecipitation() {
+    this.rain = [];
+    for (let i = 0; i < BACKGROUND.RAIN_COUNT; i++) {
+      this.rain.push({
+        x: Math.random() * this.canvas.width,
+        y: Math.random() * this.canvas.height,
+        speed: BACKGROUND.RAIN_MIN_SPEED + Math.random() * (BACKGROUND.RAIN_MAX_SPEED - BACKGROUND.RAIN_MIN_SPEED),
+        length: BACKGROUND.RAIN_MIN_LENGTH + Math.random() * (BACKGROUND.RAIN_MAX_LENGTH - BACKGROUND.RAIN_MIN_LENGTH),
+        opacity: 0.1 + Math.random() * 0.4,
+        parallax: 0.1 + Math.random() * 0.8 // Varying depths for rain
+      });
+    }
   }
 
   generate(levelWidth) {
@@ -48,7 +64,17 @@ export class BackgroundSystem {
   }
 
   update(dt, timeScale) {
-    this.time += dt * timeScale;
+    const scaledDt = dt * timeScale;
+    this.time += scaledDt;
+
+    // Update rain positions
+    this.rain.forEach(drop => {
+      drop.y += drop.speed * scaledDt;
+      if (drop.y > this.canvas.height) {
+        drop.y = -drop.length;
+        drop.x = Math.random() * this.canvas.width;
+      }
+    });
   }
 
   render(camera) {
@@ -79,5 +105,27 @@ export class BackgroundSystem {
       this.ctx.closePath();
       this.ctx.fill();
     });
+
+    this.renderPrecipitation(camera);
+  }
+
+  renderPrecipitation(camera) {
+    this.ctx.strokeStyle = BACKGROUND.RAIN_COLOR;
+    this.ctx.lineWidth = 1;
+
+    this.rain.forEach(drop => {
+      // Calculate parallax offset based on camera to give some "movement through rain" feeling
+      // We wrap the X coordinate to keep rain within the viewport
+      const camOffset = (camera.position.x * drop.parallax);
+      let px = (drop.x - camOffset) % this.canvas.width;
+      if (px < 0) px += this.canvas.width;
+
+      this.ctx.globalAlpha = drop.opacity;
+      this.ctx.beginPath();
+      this.ctx.moveTo(px, drop.y);
+      this.ctx.lineTo(px, drop.y + drop.length);
+      this.ctx.stroke();
+    });
+    this.ctx.globalAlpha = 1.0;
   }
 }
