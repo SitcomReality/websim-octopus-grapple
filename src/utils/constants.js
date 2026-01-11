@@ -31,7 +31,7 @@ export const FISHBOWL = {
 };
 
 export const TENTACLE = {
-  MAX_LENGTH: 350,        // Max distance you can fire the tentacle
+  MAX_LENGTH: 400,        // Max distance you can fire the tentacle
   MIN_LENGTH: 40,         // Minimum you can contract the rope to
   SPEED: 1000,            // How fast the rope flies through the air
   CONTRACT_SPEED: 300,    // Speed of shortening rope with W
@@ -96,8 +96,8 @@ export const EDITOR = {
 };
 
 export const BACKGROUND = {
-  RAIN_COUNT: 150,
-  RAIN_COLOR: 'rgba(174, 194, 224, 0.4)',
+  RAIN_COUNT: 250,
+  RAIN_COLOR: "rgba(214, 220, 230, 0.4)",
   RAIN_MIN_SPEED: 700,
   RAIN_MAX_SPEED: 1100,
   RAIN_MIN_LENGTH: 10,
