@@ -97,7 +97,7 @@ export const EDITOR = {
 
 export const BACKGROUND = {
   RAIN_COUNT: 250,
-  RAIN_COLOR: "rgba(214, 220, 230, 0.4)",
+  RAIN_COLOR: "rgba(214, 220, 230, 0.6)",
   RAIN_MIN_SPEED: 700,
   RAIN_MAX_SPEED: 1100,
   RAIN_MIN_LENGTH: 10,
