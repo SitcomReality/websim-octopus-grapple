@@ -106,7 +106,17 @@ export class TentacleControl {
       fishbowl.velocity = fishbowl.velocity.multiply(0.7);
     }
     
+    // Reduce angular spin
     fishbowl.angularVelocity *= 0.1;
+
+    // Face the direction of horizontal motion after disconnect so the reticle aligns with movement.
+    // Only change facing if the horizontal speed is meaningful to avoid flipping on very small velocities.
+    const vx = fishbowl.velocity.x;
+    const FACE_THRESHOLD = 1.0; // px/s
+    if (Math.abs(vx) > FACE_THRESHOLD) {
+      fishbowl.setFacingDirection(vx > 0);
+    }
+
     tentacle.detach();
   }
 }
