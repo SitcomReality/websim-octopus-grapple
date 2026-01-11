@@ -36,21 +36,25 @@ export class Level {
     
     // Platform (start area, screen 1)
     level.terrain.fillRect(6, 10, 16, 12, TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(3, 15, 13, 17, TERRAIN_TYPES.SLIPPERY);
+    // Replaced slippery with solid to simplify testing space
+    level.terrain.fillRect(3, 15, 13, 17, TERRAIN_TYPES.SOLID);
     
     // Additional horizontal platforms across the level to connect screens
     // Mid-left platforms
     level.terrain.fillRect(18, 9, 28, 11, TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(22, 13, 30, 14, TERRAIN_TYPES.SLIPPERY);
+    // Replaced slippery with solid
+    level.terrain.fillRect(22, 13, 30, 14, TERRAIN_TYPES.SOLID);
     
     // Central bridging platforms
     level.terrain.fillRect(30, 6, 36, 8, TERRAIN_TYPES.SOLID);
     level.terrain.fillRect(32, 11, 42, 12, TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(38, 14, 46, 15, TERRAIN_TYPES.SLIPPERY);
+    // Replaced slippery with solid
+    level.terrain.fillRect(38, 14, 46, 15, TERRAIN_TYPES.SOLID);
     
     // Platform (screen 2 / near finish)
     level.terrain.fillRect(48, 8, 56, 10, TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(44, 13, 50, 14, TERRAIN_TYPES.NON_ATTACHABLE);
+    // Replaced non-attachable with solid so attachments are allowed
+    level.terrain.fillRect(44, 13, 50, 14, TERRAIN_TYPES.SOLID);
 
     // Small high platforms for chaining swings
     level.terrain.fillRect(26, 3, 29, 4, TERRAIN_TYPES.SOLID);
