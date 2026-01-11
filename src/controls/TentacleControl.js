@@ -5,18 +5,21 @@ export class TentacleControl {
   static apply(fishbowl, tentacle, input, dt) {
     if (!tentacle.isAttached) return;
 
-    const currentLength = tentacle.getCurrentLength(fishbowl.position);
+    const currentTotalLength = tentacle.getTotalLength(fishbowl.position);
+    const currentSegmentLength = tentacle.getCurrentLength(fishbowl.position);
     const angle = tentacle.getAngle(fishbowl.position);
 
     // Swing control (do not change facing while attached)
-    const effectiveLength = Math.max(PHYSICS.SWING_MIN_LENGTH_CLAMP, currentLength);
+    // We use a slightly higher minimum length for torque calculations to prevent 
+    // physics explosions on very short wrapped segments.
+    const effectiveLengthForTorque = Math.max(20, currentSegmentLength);
 
     if (input.isLeft()) {
-      fishbowl.angularVelocity += PHYSICS.SWING_TORQUE * dt / effectiveLength;
+      fishbowl.angularVelocity += PHYSICS.SWING_TORQUE * dt / effectiveLengthForTorque;
     }
     
     if (input.isRight()) {
-      fishbowl.angularVelocity -= PHYSICS.SWING_TORQUE * dt / effectiveLength;
+      fishbowl.angularVelocity -= PHYSICS.SWING_TORQUE * dt / effectiveLengthForTorque;
     }
     
     // Contract/extend
@@ -43,13 +46,17 @@ export class TentacleControl {
 
     // Apply Radial Damping (to stop bounciness/elasticity)
     // We only damp when the rope is at or beyond its length to stabilize the 'constraint'
-    if (currentLength >= tentacle.targetLength * 0.95) {
+    if (currentTotalLength >= tentacle.targetLength * 0.95) {
       const dampingForce = ropeDir.multiply(-radialVel * PHYSICS.SWING_RADIAL_DAMPING);
       fishbowl.velocity = fishbowl.velocity.add(dampingForce);
     }
 
     // Apply spring force (restoration to target length)
-    const lengthDiff = currentLength - tentacle.targetLength;
+    // Important: we use the total rope length (including all wraps) to compare against 
+    // targetLength. This prevents the "explosive push" that occurred when wrapping, 
+    // where the physics engine previously thought the rope had suddenly become 
+    // very slack because the last segment was much shorter than the total target.
+    const lengthDiff = currentTotalLength - tentacle.targetLength;
     const springMagnitude = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS * 100;
     const springForce = ropeDir.multiply(springMagnitude);
     
@@ -58,11 +65,12 @@ export class TentacleControl {
     // Apply swing motion (tangential velocity transfer)
     // This helps the angular momentum feel connected to the linear movement
     const tangent = new Vector2D(-Math.sin(angle), Math.cos(angle));
-    const swingVelocity = tangent.multiply(fishbowl.angularVelocity * currentLength);
+    const swingVelocity = tangent.multiply(fishbowl.angularVelocity * currentSegmentLength);
     fishbowl.velocity = fishbowl.velocity.add(swingVelocity.multiply(dt * PHYSICS.SWING_TANGENTIAL_FORCE));
     
     // Update angular velocity based on gravity
-    const gravityTorque = Math.cos(angle) * PHYSICS.GRAVITY * PHYSICS.SWING_GRAVITY_TORQUE_SCALE / effectiveLength;
+    const effectiveLengthForGravity = Math.max(PHYSICS.SWING_MIN_LENGTH_CLAMP, currentSegmentLength);
+    const gravityTorque = Math.cos(angle) * PHYSICS.GRAVITY * PHYSICS.SWING_GRAVITY_TORQUE_SCALE / effectiveLengthForGravity;
     fishbowl.angularVelocity += gravityTorque * dt;
 
     // --- Additional settling damping to bleed off residual energy ---

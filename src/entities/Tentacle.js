@@ -202,6 +202,18 @@ export class Tentacle {
     return fishbowlPos.distance(anchor);
   }
 
+  getTotalLength(fishbowlPos) {
+    if (!this.isAttached || !this.anchorPoint) return 0;
+    let total = 0;
+    let lastPoint = this.anchorPoint;
+    for (let i = 0; i < this.wrapPoints.length; i++) {
+      total += lastPoint.distance(this.wrapPoints[i]);
+      lastPoint = this.wrapPoints[i];
+    }
+    total += lastPoint.distance(fishbowlPos);
+    return total;
+  }
+
   getAngle(fishbowlPos) {
     if (!this.isAttached) return 0;
     const anchor = this.getEffectiveAttachPoint();
