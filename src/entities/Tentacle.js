@@ -1,11 +1,19 @@
 import { Vector2D } from '../utils/Vector2D.js';
-import { TENTACLE } from '../utils/constants.js';
+import { TENTACLE, TERRAIN_TYPES } from '../utils/constants.js';
 
 export class Tentacle {
   constructor() {
     this.isActive = false;
     this.isAttached = false;
+
+    // Anchor where the tentacle first sticks to terrain
     this.attachPoint = null;
+    // Working anchor for wrapping logic (same as attachPoint but kept separately for clarity)
+    this.anchorPoint = null;
+
+    // Intermediate wrap points between the fishbowl and the final anchor
+    this.wrapPoints = [];
+
     this.currentLength = 0;
     this.targetLength = 0;
     this.launchAngle = 0;
@@ -19,11 +27,22 @@ export class Tentacle {
     this.launchAngle = angle;
     this.currentLength = 0;
     this.targetLength = maxLength;
+    this.wrapPoints = [];
+    this.attachPoint = null;
+    this.anchorPoint = null;
   }
 
   attach(point, fishbowlPos, facingAtAttach = true, isSlippery = false) {
     this.isAttached = true;
+    this.isActive = true;
+
+    // Final terrain anchor
     this.attachPoint = point.clone();
+    this.anchorPoint = point.clone();
+
+    // Reset any previous wrapping state
+    this.wrapPoints = [];
+
     // Re-calculate length based on the actual hit point to prevent cable "slack" jumping
     this.currentLength = fishbowlPos.distance(this.attachPoint);
     this.targetLength = this.currentLength;
@@ -35,6 +54,8 @@ export class Tentacle {
     this.isActive = false;
     this.isAttached = false;
     this.attachPoint = null;
+    this.anchorPoint = null;
+    this.wrapPoints = [];
   }
 
   updateFlying(fishbowlPos, dt) {
@@ -54,24 +75,123 @@ export class Tentacle {
     return true;
   }
 
+  // Returns the current dynamic anchor used for physics (last wrap point or the base anchor)
+  getEffectiveAttachPoint() {
+    if (!this.anchorPoint) return null;
+    if (this.wrapPoints.length > 0) {
+      return this.wrapPoints[this.wrapPoints.length - 1];
+    }
+    return this.anchorPoint;
+  }
+
+  // Simple wrapping/unwrapping around terrain corners. Physics only uses the last segment;
+  // wrap points are purely geometric.
+  updateWrapping(terrain, fishbowlPos) {
+    if (!this.isAttached || !this.anchorPoint) return;
+    if (!terrain) return;
+
+    const STEP = 8;
+    const MIN_WRAP_DISTANCE = 20;
+
+    // --- Wrapping: check segment from fishbowl to current effective anchor ---
+    const currentAnchor = this.getEffectiveAttachPoint();
+    if (currentAnchor) {
+      const toAnchor = currentAnchor.subtract(fishbowlPos);
+      const dist = toAnchor.magnitude();
+      if (dist > STEP) {
+        const dir = toAnchor.normalize();
+        let wrapPoint = null;
+
+        for (let d = STEP; d < dist; d += STEP) {
+          const pos = fishbowlPos.add(dir.multiply(d));
+          const cellType = terrain.getCellAtPosition(pos.x, pos.y);
+          if (cellType !== TERRAIN_TYPES.AIR && cellType !== TERRAIN_TYPES.NON_ATTACHABLE) {
+            // Don't place wrap points too close to the bowl or existing wraps
+            const lastRef = this.wrapPoints.length
+              ? this.wrapPoints[this.wrapPoints.length - 1]
+              : this.anchorPoint;
+
+            if (
+              fishbowlPos.distance(pos) > MIN_WRAP_DISTANCE &&
+              lastRef &&
+              lastRef.distance(pos) > MIN_WRAP_DISTANCE
+            ) {
+              wrapPoint = pos;
+            }
+            break;
+          }
+        }
+
+        if (wrapPoint) {
+          this.wrapPoints.push(wrapPoint);
+        }
+      }
+    }
+
+    // --- Unwrapping: if direct line to previous point is clear, remove the last wrap ---
+    if (this.wrapPoints.length > 0) {
+      const lastWrap = this.wrapPoints[this.wrapPoints.length - 1];
+      const prevRef =
+        this.wrapPoints.length > 1
+          ? this.wrapPoints[this.wrapPoints.length - 2]
+          : this.anchorPoint;
+
+      if (prevRef) {
+        const toPrev = prevRef.subtract(fishbowlPos);
+        const distPrev = toPrev.magnitude();
+        if (distPrev > STEP) {
+          const dirPrev = toPrev.normalize();
+          let blocked = false;
+
+          for (let d = STEP; d < distPrev; d += STEP) {
+            const pos = fishbowlPos.add(dirPrev.multiply(d));
+            const cellType = terrain.getCellAtPosition(pos.x, pos.y);
+            if (cellType !== TERRAIN_TYPES.AIR && cellType !== TERRAIN_TYPES.NON_ATTACHABLE) {
+              blocked = true;
+              break;
+            }
+          }
+
+          // If the straight segment from bowl to previous reference is clear, unwrap
+          if (!blocked) {
+            this.wrapPoints.pop();
+          }
+        } else {
+          // If we're extremely close to the previous reference, also unwrap
+          this.wrapPoints.pop();
+        }
+      }
+    }
+  }
+
   contractTentacle(dt) {
     if (!this.isAttached) return;
-    this.targetLength = Math.max(TENTACLE.MIN_LENGTH, this.targetLength - TENTACLE.CONTRACT_SPEED * dt);
+    this.targetLength = Math.max(
+      TENTACLE.MIN_LENGTH,
+      this.targetLength - TENTACLE.CONTRACT_SPEED * dt
+    );
   }
 
   extendTentacle(dt) {
     if (!this.isAttached) return;
-    this.targetLength = Math.min(TENTACLE.MAX_LENGTH, this.targetLength + TENTACLE.EXTEND_SPEED * dt);
+    this.targetLength = Math.min(
+      TENTACLE.MAX_LENGTH,
+      this.targetLength + TENTACLE.EXTEND_SPEED * dt
+    );
   }
 
   getCurrentLength(fishbowlPos) {
-    if (!this.isAttached || !this.attachPoint) return 0;
-    return fishbowlPos.distance(this.attachPoint);
+    if (!this.isAttached) return 0;
+    const anchor = this.getEffectiveAttachPoint();
+    if (!anchor) return 0;
+    return fishbowlPos.distance(anchor);
   }
 
   getAngle(fishbowlPos) {
-    if (!this.isAttached || !this.attachPoint) return 0;
-    const delta = fishbowlPos.subtract(this.attachPoint);
+    if (!this.isAttached) return 0;
+    const anchor = this.getEffectiveAttachPoint();
+    if (!anchor) return 0;
+    const delta = fishbowlPos.subtract(anchor);
     return Math.atan2(delta.y, delta.x);
   }
 }

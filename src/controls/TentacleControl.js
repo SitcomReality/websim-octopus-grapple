@@ -7,7 +7,7 @@ export class TentacleControl {
 
     const currentLength = tentacle.getCurrentLength(fishbowl.position);
     const angle = tentacle.getAngle(fishbowl.position);
-    
+
     // Swing control (do not change facing while attached)
     const effectiveLength = Math.max(PHYSICS.SWING_MIN_LENGTH_CLAMP, currentLength);
 
@@ -34,7 +34,10 @@ export class TentacleControl {
     }
     
     // Calculate Radial Velocity (velocity along the rope)
-    const toAttach = tentacle.attachPoint.subtract(fishbowl.position);
+    const effectiveAttach = tentacle.getEffectiveAttachPoint();
+    if (!effectiveAttach) return;
+
+    const toAttach = effectiveAttach.subtract(fishbowl.position);
     const ropeDir = toAttach.normalize();
     const radialVel = fishbowl.velocity.dot(ropeDir);
 
@@ -74,7 +77,10 @@ export class TentacleControl {
       fishbowl.angularVelocity *= 0.6;
 
       // Dampen radial velocity (along the rope direction)
-      const toAttachNow = tentacle.attachPoint.subtract(fishbowl.position);
+      const effectiveAttachNow = tentacle.getEffectiveAttachPoint();
+      if (!effectiveAttachNow) return;
+
+      const toAttachNow = effectiveAttachNow.subtract(fishbowl.position);
       const ropeDirNow = toAttachNow.normalize();
       const radialVelNow = fishbowl.velocity.dot(ropeDirNow);
       if (Math.abs(radialVelNow) < PHYSICS.SWING_RADIAL_THRESHOLD) {

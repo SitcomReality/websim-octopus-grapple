@@ -160,23 +160,48 @@ export class Renderer {
     this.ctx.strokeStyle = RENDERING.TENTACLE_COLOR;
     this.ctx.lineWidth = 3;
 
-    // Draw the tentacle line first
+    // Draw the tentacle path:
+    //   fishbowl -> wrap points (in order) -> final anchor (attachPoint)
     this.ctx.beginPath();
     this.ctx.moveTo(fishbowl.position.x, fishbowl.position.y);
-    if (tentacle.isAttached) {
+
+    if (tentacle.isAttached && tentacle.attachPoint) {
+      // Draw through wrap points if any
+      if (tentacle.wrapPoints && tentacle.wrapPoints.length > 0) {
+        for (let i = 0; i < tentacle.wrapPoints.length; i++) {
+          const wp = tentacle.wrapPoints[i];
+          this.ctx.lineTo(wp.x, wp.y);
+        }
+      }
       this.ctx.lineTo(tentacle.attachPoint.x, tentacle.attachPoint.y);
     } else {
+      // Flying: just a straight segment from bowl to tip
       this.ctx.lineTo(tentacle.position.x, tentacle.position.y);
     }
     this.ctx.stroke();
 
-    // If attached, draw the attachment marker as a filled circle on top
-    if (tentacle.isAttached) {
+    // If attached, draw the final attachment marker and (subtly) the wrap points
+    if (tentacle.isAttached && tentacle.attachPoint) {
       this.ctx.fillStyle = RENDERING.TENTACLE_COLOR;
+
+      // Final anchor marker
       this.ctx.beginPath();
       this.ctx.arc(tentacle.attachPoint.x, tentacle.attachPoint.y, 5, 0, Math.PI * 2);
       this.ctx.fill();
+
+      // Optional: small markers at wrap points
+      if (tentacle.wrapPoints && tentacle.wrapPoints.length > 0) {
+        this.ctx.globalAlpha = 0.8;
+        for (let i = 0; i < tentacle.wrapPoints.length; i++) {
+          const wp = tentacle.wrapPoints[i];
+          this.ctx.beginPath();
+          this.ctx.arc(wp.x, wp.y, 3, 0, Math.PI * 2);
+          this.ctx.fill();
+        }
+        this.ctx.globalAlpha = 1.0;
+      }
     }
+
     this.ctx.restore();
   }
 
