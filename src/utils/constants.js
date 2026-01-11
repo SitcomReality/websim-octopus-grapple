@@ -53,7 +53,7 @@ export const AUTO_AIM = {
   DEFAULT_ANGLE_DEG: 45, // Base up-and-forward angle when speed is low
   SPEED_FULL: 1200,      // Speed at which we fully trust velocity direction
   UPWARD_BIAS_DEG: 10,   // Extra upward nudge to favor ceilings
-  MIN_ANGLE_DEG: 5,      // Clamp to avoid flat / downward shots
+  MIN_ANGLE_DEG: 45,     // Clamp to ensure at least 45° above horizontal when airborne
   MAX_ANGLE_DEG: 80,
 };
 
