@@ -37,7 +37,7 @@ export const TENTACLE = {
   CONTRACT_SPEED: 500,    // Speed of shortening rope with W
   EXTEND_SPEED: 300,      // Speed of lengthening rope with S
   SLIP_SPEED: 120,        // Slide speed on slippery terrain
-  SPRING_CONSTANT: 0.05,  // Base elasticity (multiplied by stiffness in physics loop)
+  SPRING_CONSTANT: 0.5,  // Base elasticity (multiplied by stiffness in physics loop) — increased for a stiffer, more responsive tentacle
   DAMPING: 0.95,          // General internal damping for the tentacle entity
 };
 

@@ -57,9 +57,16 @@ export class TentacleControl {
     // where the physics engine previously thought the rope had suddenly become 
     // very slack because the last segment was much shorter than the total target.
     const lengthDiff = currentTotalLength - tentacle.targetLength;
-    const springMagnitude = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS * 100;
+
+    // Make the rope act more like a stiff telescopic link:
+    // - Use the configured spring constant and swing stiffness directly (no huge arbitrary multiplier)
+    // - Clamp the spring force to avoid explosive impulses on sudden geometry changes
+    const rawSpring = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS;
+    const MAX_SPRING_FORCE = 8000; // safety cap to prevent physics explosions
+    const springMagnitude = Math.max(-MAX_SPRING_FORCE, Math.min(MAX_SPRING_FORCE, rawSpring));
     const springForce = ropeDir.multiply(springMagnitude);
-    
+
+    // Apply as an impulse-like acceleration (scaled by dt) for snappy response
     fishbowl.velocity = fishbowl.velocity.add(springForce.multiply(dt));
     
     // Apply swing motion (tangential velocity transfer)
