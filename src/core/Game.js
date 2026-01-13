@@ -38,6 +38,7 @@ export class Game {
     
     this.manualReticleAngle = -Math.PI / 4; // Local angle (-PI/2 up to PI/2 down)
     this.autoLaunchAngle = 0; // World angle used for post-swing airtime
+    this.autoLaunchHorizSign = 1; // Stored horizontal sign when auto angle was set (1 or -1)
     this.prevTentacleAttached = false;
     this.gameOver = false;
     this.activeKeyFragments = [...this.level.keyFragments];
@@ -155,6 +156,11 @@ export class Game {
           
           // Store the trajectory as a WORLD angle for the next automatic launch
           this.autoLaunchAngle = UP - clampedDiff;
+          
+          // Record horizontal movement sign at the moment of release so we can detect
+          // mid-air reversals and mirror the stored auto angle if needed.
+          const horizSign = Math.sign(this.fishbowl.velocity.x) || (this.fishbowl.facingRight ? 1 : -1);
+          this.autoLaunchHorizSign = horizSign;
         }
         
         TentacleControl.disconnect(this.fishbowl, this.tentacle, doFireDisconnect);
@@ -194,6 +200,17 @@ export class Game {
     // Check game over
     if (this.level.isOutOfBounds(this.fishbowl.position)) {
       this.gameOver = true;
+    }
+
+    // If we're in AUTO mode while airborne and the player's horizontal movement direction
+    // changes, mirror the stored auto-launch angle so the launch direction follows the new horizontal.
+    if (this.aimMode === 'AUTO' && !this.tentacle.isActive && !this.fishbowl.isGrounded) {
+      const currentHorizSign = Math.sign(this.fishbowl.velocity.x) || (this.fishbowl.facingRight ? 1 : -1);
+      if (currentHorizSign !== this.autoLaunchHorizSign) {
+        // Mirror across vertical: worldAngle -> PI - worldAngle
+        this.autoLaunchAngle = Math.PI - this.autoLaunchAngle;
+        this.autoLaunchHorizSign = currentHorizSign;
+      }
     }
 
     // Store input states for next frame
