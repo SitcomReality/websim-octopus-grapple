@@ -56,12 +56,10 @@ export const CONTROLS = {
   RETICLE_DISTANCE: 100,
 };
 
-export const AUTO_AIM = {
-  DEFAULT_ANGLE_DEG: 45, // Base up-and-forward angle when speed is low
-  SPEED_FULL: 1200,      // Speed at which we fully trust velocity direction
-  UPWARD_BIAS_DEG: 10,   // Extra upward nudge to favor ceilings
-  MIN_ANGLE_DEG: 45,     // Clamp to ensure at least 45° above horizontal when airborne
-  MAX_ANGLE_DEG: 80,
+export const AIM = {
+  SWING_RELEASE_CLAMP: 30 * Math.PI / 180, // Max angle from vertical (30 deg)
+  GROUND_RESET_DELAY: 0.05, // Time stationary before manual aim returns
+  STATIONARY_VELOCITY: 10,  // Velocity considered "stopped"
 };
 
 export const RENDERING = {

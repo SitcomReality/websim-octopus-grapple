@@ -12,7 +12,7 @@ import { GroundControl } from '../controls/GroundControl.js';
 import { AirControl } from '../controls/AirControl.js';
 import { TentacleControl } from '../controls/TentacleControl.js';
 import { Vector2D } from '../utils/Vector2D.js';
-import { CONTROLS, PHYSICS, TENTACLE, AUTO_AIM } from '../utils/constants.js';
+import { CONTROLS, PHYSICS, TENTACLE, AIM } from '../utils/constants.js';
 
 export class Game {
   constructor(canvas) {
@@ -36,13 +36,13 @@ export class Game {
     this.fishbowl = new Fishbowl(this.level.startPosition.x, this.level.startPosition.y);
     this.tentacle = new Tentacle();
     
-    this.reticleAngle = 0;
-    this.savedReticleAngle = null; // stores the reticle angle across launches
-    this.prevTentacleAttached = false; // track attach state transitions
+    this.reticleAngle = -Math.PI / 4; // Default to 45 degrees up
+    this.savedReticleAngle = null; 
+    this.prevTentacleAttached = false;
     this.gameOver = false;
-
-    // Tracks how long we've been airborne to avoid instant auto-aim on brief ground flickers
-    this.airTime = 0;
+    
+    this.aimMode = 'MANUAL'; // 'MANUAL' | 'LOCKED'
+    this.groundStationaryTime = 0;
     
     this.prevFirePressed = false;
     this.prevJumpPressed = false;
@@ -62,19 +62,19 @@ export class Game {
     // Update Background
     this.backgroundSystem.update(dt, timeScale);
 
-    // Update simple airborne timer (uses previous frame's grounded state)
-    if (this.fishbowl.isGrounded) {
-      this.airTime = 0;
+    // AIMING STATE MACHINE
+    // If stationary on ground for a moment, unlock manual aim
+    if (this.fishbowl.isGrounded && this.fishbowl.velocity.magnitude() < AIM.STATIONARY_VELOCITY) {
+      this.groundStationaryTime += dt;
+      if (this.groundStationaryTime > AIM.GROUND_RESET_DELAY) {
+        this.aimMode = 'MANUAL';
+      }
     } else {
-      this.airTime += dt;
+      this.groundStationaryTime = 0;
     }
 
-    // Handle reticle aiming logic based on state
-    const isSlowMo = timeScale < 0.98; // Margin for floating point
-    const isGroundedNoTentacle = this.fishbowl.isGrounded && !this.tentacle.isActive;
-    const canManualAim = isSlowMo || isGroundedNoTentacle;
-
-    if (canManualAim) {
+    // Manual Aiming Input
+    if (this.aimMode === 'MANUAL') {
       if (this.input.isUp()) {
         this.reticleAngle = Math.max(
           CONTROLS.RETICLE_MIN_ANGLE,
@@ -86,33 +86,6 @@ export class Game {
           CONTROLS.RETICLE_MAX_ANGLE,
           this.reticleAngle + CONTROLS.RETICLE_ROTATION_SPEED * scaledDt
         );
-      }
-    } else {
-      // When airborne and not in manual-aim mode, update the reticle to show the
-      // auto-aim direction based on current velocity so the player sees where
-      // the tentacle would fire.
-      if (!this.fishbowl.isGrounded && !this.tentacle.isActive) {
-        const facing = this.fishbowl.facingRight ? 1 : -1;
-        const vx = this.fishbowl.velocity.x;
-        const vy = this.fishbowl.velocity.y;
-        const epsilon = 1;
-
-        const velAngle = Math.atan2(-vy, facing * Math.max(Math.abs(vx), epsilon));
-        const speed = this.fishbowl.velocity.magnitude();
-
-        const defaultAngleRad = - (AUTO_AIM.DEFAULT_ANGLE_DEG * Math.PI) / 180;
-        const biasRad = - (AUTO_AIM.UPWARD_BIAS_DEG * Math.PI) / 180;
-        const minAngleRad = - (AUTO_AIM.MAX_ANGLE_DEG * Math.PI) / 180;
-        const maxAngleRad = - (AUTO_AIM.MIN_ANGLE_DEG * Math.PI) / 180;
-
-        const tAuto = Math.max(0, Math.min(1, speed / AUTO_AIM.SPEED_FULL));
-        let angleAuto = defaultAngleRad + (velAngle - defaultAngleRad) * tAuto;
-        angleAuto += biasRad;
-        angleAuto = Math.max(minAngleRad, Math.min(maxAngleRad, angleAuto));
-
-        // Smoothly lerp the displayed reticle towards the auto angle for visual stability
-        const smooth = 0.2;
-        this.reticleAngle += (angleAuto - this.reticleAngle) * smooth;
       }
     }
 
@@ -132,41 +105,11 @@ export class Game {
 
     // Handle tentacle firing
     if (firePressed && !this.prevFirePressed && !this.tentacle.isActive) {
-      const facing = this.fishbowl.facingRight ? 1 : -1;
-      let localAngle = this.reticleAngle;
-
-      // When firing in mid-air, auto-aim based on current velocity and facing
-      if (!this.fishbowl.isGrounded) {
-        const vx = this.fishbowl.velocity.x;
-        const vy = this.fishbowl.velocity.y;
-        const epsilon = 1;
-
-        // Direction of movement relative to facing, with up as positive
-        const velAngle = Math.atan2(-vy, facing * Math.max(Math.abs(vx), epsilon));
-        const speed = this.fishbowl.velocity.magnitude();
-
-        // NOTE: screen Y is down-positive, so "upwards" is negative radians.
-        // Flip sign on base angles and set clamp accordingly so airborne shots always aim upward.
-        const defaultAngleRad = - (AUTO_AIM.DEFAULT_ANGLE_DEG * Math.PI) / 180;
-        const biasRad = - (AUTO_AIM.UPWARD_BIAS_DEG * Math.PI) / 180;
-        // Clamp range: more negative = more upward. minClamp = -MAX_ANGLE, maxClamp = -MIN_ANGLE
-        const minAngleRad = - (AUTO_AIM.MAX_ANGLE_DEG * Math.PI) / 180;
-        const maxAngleRad = - (AUTO_AIM.MIN_ANGLE_DEG * Math.PI) / 180;
-
-        const t = Math.max(0, Math.min(1, speed / AUTO_AIM.SPEED_FULL));
-        // Blend velocity direction toward the default upward-forward angle
-        let angle = defaultAngleRad + (velAngle - defaultAngleRad) * t;
-
-        // Upward bias (already negative) and clamp to ensure at least MIN_ANGLE above horizontal
-        angle += biasRad;
-        angle = Math.max(minAngleRad, Math.min(maxAngleRad, angle));
-
-        localAngle = angle;
-      }
-
-      // Save the angle actually used for this shot
-      this.savedReticleAngle = localAngle;
-      const worldAngle = this.fishbowl.facingRight ? localAngle : Math.PI - localAngle;
+      // Use the current reticle angle (whether manual or locked)
+      // Convert local reticle angle to world angle based on facing
+      const worldAngle = this.fishbowl.facingRight ? this.reticleAngle : Math.PI - this.reticleAngle;
+      
+      this.savedReticleAngle = this.reticleAngle;
       this.tentacle.launch(this.fishbowl.position, worldAngle, TENTACLE.MAX_LENGTH);
     }
 
@@ -193,10 +136,52 @@ export class Game {
       this.tentacle.updateWrapping(this.level.terrain, this.fishbowl.position);
 
       // Handle disconnect
-      if (jumpPressed && !this.prevJumpPressed) {
-        TentacleControl.disconnect(this.fishbowl, this.tentacle, false);
-      } else if (firePressed && !this.prevFirePressed) {
-        TentacleControl.disconnect(this.fishbowl, this.tentacle, true);
+      const doJumpDisconnect = jumpPressed && !this.prevJumpPressed;
+      const doFireDisconnect = firePressed && !this.prevFirePressed;
+
+      if (doJumpDisconnect || doFireDisconnect) {
+        // LOCK AIMING ANGLE based on rope geometry
+        const anchor = this.tentacle.getEffectiveAttachPoint();
+        if (anchor) {
+          const ropeVec = anchor.subtract(this.fishbowl.position);
+          const worldRopeAngle = Math.atan2(ropeVec.y, ropeVec.x);
+          
+          // Determine the "Vertical" up angle
+          const UP = -Math.PI / 2;
+          
+          // Calculate deviation from UP
+          let diff = worldRopeAngle - UP;
+          // Normalize to -PI..PI
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          
+          // Clamp to the swing release limit
+          const limit = AIM.SWING_RELEASE_CLAMP;
+          const clampedDiff = Math.max(-limit, Math.min(limit, diff));
+          
+          // The target world angle is UP + clamped deviation
+          const targetWorldAngle = UP + clampedDiff;
+          
+          // Convert World Angle to Local Angle (Forward-relative) for storage
+          // If facing right, Local = World. If facing left, Local = PI - World.
+          // Note: Reticle expects Local in range [-PI/2, PI/2] usually, but logic allows wider if needed.
+          // However, visual reticle logic mirrors it back correctly.
+          let targetLocalAngle;
+          if (this.fishbowl.facingRight) {
+            targetLocalAngle = targetWorldAngle;
+          } else {
+             // Mirror for left facing so that when rendered/used it flips back to correct World Angle
+            targetLocalAngle = Math.PI - targetWorldAngle;
+            // Normalize
+            while (targetLocalAngle > Math.PI) targetLocalAngle -= Math.PI * 2;
+            while (targetLocalAngle < -Math.PI) targetLocalAngle += Math.PI * 2;
+          }
+          
+          this.reticleAngle = targetLocalAngle;
+          this.aimMode = 'LOCKED';
+        }
+        
+        TentacleControl.disconnect(this.fishbowl, this.tentacle, doFireDisconnect);
       }
       
       this.physics.applyFriction(this.fishbowl, PHYSICS.TENTACLE_FRICTION);
