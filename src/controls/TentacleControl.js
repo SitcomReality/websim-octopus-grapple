@@ -45,11 +45,9 @@ export class TentacleControl {
     const radialVel = fishbowl.velocity.dot(ropeDir);
 
     // Apply Radial Damping (to stop bounciness/elasticity)
-    // We only damp when the rope is at or beyond its length to stabilize the 'constraint'
-    if (currentTotalLength >= tentacle.targetLength * 0.95) {
-      const dampingForce = ropeDir.multiply(-radialVel * PHYSICS.SWING_RADIAL_DAMPING);
-      fishbowl.velocity = fishbowl.velocity.add(dampingForce);
-    }
+    // Damping is applied more aggressively to give it a rigid 'tube' feel
+    const dampingForce = ropeDir.multiply(-radialVel * PHYSICS.SWING_RADIAL_DAMPING);
+    fishbowl.velocity = fishbowl.velocity.add(dampingForce);
 
     // Apply spring force (restoration to target length)
     // Important: we use the total rope length (including all wraps) to compare against 
@@ -57,16 +55,9 @@ export class TentacleControl {
     // where the physics engine previously thought the rope had suddenly become 
     // very slack because the last segment was much shorter than the total target.
     const lengthDiff = currentTotalLength - tentacle.targetLength;
-
-    // Make the rope act more like a stiff telescopic link:
-    // - Use the configured spring constant and swing stiffness directly (no huge arbitrary multiplier)
-    // - Clamp the spring force to avoid explosive impulses on sudden geometry changes
-    const rawSpring = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS;
-    const MAX_SPRING_FORCE = 8000; // safety cap to prevent physics explosions
-    const springMagnitude = Math.max(-MAX_SPRING_FORCE, Math.min(MAX_SPRING_FORCE, rawSpring));
+    const springMagnitude = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS * 100;
     const springForce = ropeDir.multiply(springMagnitude);
-
-    // Apply as an impulse-like acceleration (scaled by dt) for snappy response
+    
     fishbowl.velocity = fishbowl.velocity.add(springForce.multiply(dt));
     
     // Apply swing motion (tangential velocity transfer)
