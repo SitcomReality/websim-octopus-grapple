@@ -7,6 +7,10 @@ export class Renderer {
     this.canvas.width = RENDERING.CANVAS_WIDTH;
     this.canvas.height = RENDERING.CANVAS_HEIGHT;
     this.ctx.imageSmoothingEnabled = false;
+
+    // Load Bowlopus sprite
+    this.bowlopusSprite = new Image();
+    this.bowlopusSprite.src = 'bowlopus.png';
   }
 
   clear() {
@@ -149,22 +153,20 @@ export class Renderer {
     this.ctx.translate(pos.x, pos.y);
     this.ctx.rotate(fishbowl.rotation);
     
-    // Bowl
-    this.ctx.fillStyle = RENDERING.FISHBOWL_COLOR;
-    this.ctx.beginPath();
-    this.ctx.arc(0, 0, fishbowl.radius, 0, Math.PI * 2);
-    this.ctx.fill();
-    
-    // Eye (to show rotation)
-    this.ctx.fillStyle = '#fff';
-    this.ctx.beginPath();
-    this.ctx.arc(fishbowl.radius * 0.3, 0, fishbowl.radius * 0.3, 0, Math.PI * 2);
-    this.ctx.fill();
-    
-    this.ctx.fillStyle = '#000';
-    this.ctx.beginPath();
-    this.ctx.arc(fishbowl.radius * 0.4, 0, fishbowl.radius * 0.15, 0, Math.PI * 2);
-    this.ctx.fill();
+    if (this.bowlopusSprite.complete) {
+      // Scale sprite to be slightly larger than the collision radius for visual weight
+      // Aspect ratio of 448x372 is ~1.2
+      const drawWidth = fishbowl.radius * 2.6;
+      const drawHeight = drawWidth * (372 / 448);
+      
+      this.ctx.drawImage(this.bowlopusSprite, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+    } else {
+      // Fallback during load
+      this.ctx.fillStyle = RENDERING.FISHBOWL_COLOR;
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, fishbowl.radius, 0, Math.PI * 2);
+      this.ctx.fill();
+    }
     
     this.ctx.restore();
   }
