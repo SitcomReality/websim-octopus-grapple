@@ -89,9 +89,9 @@ export class Game {
       }
     }
 
-    // Centralized facing direction logic when not attached. 
-    // This prevents competing logic in AirControl/GroundControl from causing jitters.
-    if (!this.tentacle.isAttached) {
+    // Centralized facing direction logic.
+    // Facing only changes while on the ground.
+    if (this.fishbowl.isGrounded) {
       if (this.input.isLeft()) {
         this.fishbowl.setFacingDirection(false);
       } else if (this.input.isRight()) {
@@ -159,23 +159,21 @@ export class Game {
           const limit = AIM.SWING_RELEASE_CLAMP;
           const clampedDiff = Math.max(-limit, Math.min(limit, diff));
           
-          // The target world angle is UP + clamped deviation
-          const targetWorldAngle = UP + clampedDiff;
+          // The target world angle is the mirror of the rope angle across the vertical axis
+          const targetWorldAngle = UP - clampedDiff;
           
-          // Convert World Angle to Local Angle (Forward-relative) for storage
-          // If facing right, Local = World. If facing left, Local = PI - World.
-          // Note: Reticle expects Local in range [-PI/2, PI/2] usually, but logic allows wider if needed.
-          // However, visual reticle logic mirrors it back correctly.
+          // Convert World Angle to Local Angle (relative to facing) for storage.
+          // Firing logic uses: worldAngle = facingRight ? reticleAngle : PI - reticleAngle
           let targetLocalAngle;
           if (this.fishbowl.facingRight) {
             targetLocalAngle = targetWorldAngle;
           } else {
-             // Mirror for left facing so that when rendered/used it flips back to correct World Angle
             targetLocalAngle = Math.PI - targetWorldAngle;
-            // Normalize
-            while (targetLocalAngle > Math.PI) targetLocalAngle -= Math.PI * 2;
-            while (targetLocalAngle < -Math.PI) targetLocalAngle += Math.PI * 2;
           }
+          
+          // Normalize targetLocalAngle to [-PI, PI]
+          while (targetLocalAngle > Math.PI) targetLocalAngle -= Math.PI * 2;
+          while (targetLocalAngle < -Math.PI) targetLocalAngle += Math.PI * 2;
           
           this.reticleAngle = targetLocalAngle;
           this.aimMode = 'LOCKED';

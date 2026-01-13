@@ -116,14 +116,7 @@ export class TentacleControl {
     
     fishbowl.angularVelocity *= 0.1;
 
-    // Face the direction of horizontal movement after disconnect if moving enough
-    const speedThreshold = 5; // minimal speed to consider for auto-facing
-    if (fishbowl.velocity.magnitude() > speedThreshold) {
-      // Use horizontal component to set facing; if horizontal is near zero, keep current facing
-      if (Math.abs(fishbowl.velocity.x) > 0.1) {
-        fishbowl.setFacingDirection(fishbowl.velocity.x >= 0);
-      }
-    }
+    // (Facing direction is now only updated while grounded in Game.js)
 
     tentacle.detach();
   }
