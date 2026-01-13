@@ -76,6 +76,8 @@ export const RENDERING = {
   RETICLE_COLOR: '#ffeb3b',
   START_COLOR: '#4f4',
   FINISH_COLOR: '#f44',
+  FINISH_INACTIVE_COLOR: '#333',
+  KEY_FRAGMENT_COLOR: '#ffd700',
 };
 
 export const COLLISION = {

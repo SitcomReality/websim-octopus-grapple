@@ -92,11 +92,30 @@ export class Renderer {
     this.ctx.restore();
   }
 
-  renderEntities(level, camera) {
+  renderEntities(level, camera, activeFragments = []) {
     this.ctx.save();
     if (camera) {
       this.ctx.translate(-camera.position.x, -camera.position.y);
     }
+
+    // Render key fragments
+    level.keyFragments.forEach((f, i) => {
+      // Check if already collected (if game is running)
+      if (activeFragments && !activeFragments.includes(f)) return;
+
+      this.ctx.fillStyle = RENDERING.KEY_FRAGMENT_COLOR;
+      this.ctx.beginPath();
+      // Draw a diamond shape
+      this.ctx.moveTo(f.x, f.y - 15);
+      this.ctx.lineTo(f.x + 15, f.y);
+      this.ctx.lineTo(f.x, f.y + 15);
+      this.ctx.lineTo(f.x - 15, f.y);
+      this.ctx.closePath();
+      this.ctx.fill();
+      this.ctx.strokeStyle = '#000';
+      this.ctx.lineWidth = 2;
+      this.ctx.stroke();
+    });
 
     // Render start position
     this.ctx.fillStyle = RENDERING.START_COLOR;
@@ -108,7 +127,8 @@ export class Renderer {
     this.ctx.stroke();
 
     // Render finish position
-    this.ctx.fillStyle = RENDERING.FINISH_COLOR;
+    const isFinished = activeFragments.length === 0;
+    this.ctx.fillStyle = isFinished ? RENDERING.FINISH_COLOR : RENDERING.FINISH_INACTIVE_COLOR;
     this.ctx.beginPath();
     this.ctx.arc(level.finishPosition.x, level.finishPosition.y, 20, 0, Math.PI * 2);
     this.ctx.fill();

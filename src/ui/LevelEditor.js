@@ -18,7 +18,7 @@ export class LevelEditor {
     this.isDrawing = false;
     this.isPanning = false;
     this.lastMouse = { x: 0, y: 0 };
-    this.mode = 'terrain'; // 'terrain', 'start', 'finish'
+    this.mode = 'terrain'; // 'terrain', 'start', 'finish', 'key'
     
     this.setupUI();
     this.setupMouseHandlers();
@@ -34,6 +34,7 @@ export class LevelEditor {
           <button id="mode-terrain" class="active">Terrain</button>
           <button id="mode-start">Set Start</button>
           <button id="mode-finish">Set Finish</button>
+          <button id="mode-key">Add/Remove Key</button>
         </div>
         <div class="tool-group" id="terrain-tools">
           <label>Terrain Type:</label>
@@ -68,6 +69,7 @@ export class LevelEditor {
     document.getElementById('mode-terrain').addEventListener('click', () => this.setMode('terrain'));
     document.getElementById('mode-start').addEventListener('click', () => this.setMode('start'));
     document.getElementById('mode-finish').addEventListener('click', () => this.setMode('finish'));
+    document.getElementById('mode-key').addEventListener('click', () => this.setMode('key'));
     
     // Tool buttons
     document.querySelectorAll('[data-type]').forEach(btn => {
@@ -195,6 +197,14 @@ export class LevelEditor {
     } else if (this.mode === 'finish') {
       this.level.finishPosition = new Vector2D(worldX, worldY);
       this.setMode('terrain');
+    } else if (this.mode === 'key') {
+      const clickPos = new Vector2D(worldX, worldY);
+      const index = this.level.keyFragments.findIndex(f => f.distance(clickPos) < 30);
+      if (index !== -1) {
+        this.level.keyFragments.splice(index, 1);
+      } else {
+        this.level.keyFragments.push(clickPos);
+      }
     }
   }
 

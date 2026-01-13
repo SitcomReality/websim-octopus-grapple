@@ -40,6 +40,7 @@ export class Game {
     this.autoLaunchAngle = 0; // World angle used for post-swing airtime
     this.prevTentacleAttached = false;
     this.gameOver = false;
+    this.activeKeyFragments = [...this.level.keyFragments];
     
     this.aimMode = 'MANUAL'; // 'MANUAL' (reticle) | 'AUTO' (fixed trajectory from swing)
     
@@ -177,6 +178,13 @@ export class Game {
 
     // Update physics
     this.fishbowl.update(scaledDt);
+
+    // Collect fragments
+    for (let i = this.activeKeyFragments.length - 1; i >= 0; i--) {
+      if (this.fishbowl.position.distance(this.activeKeyFragments[i]) < this.fishbowl.radius + 15) {
+        this.activeKeyFragments.splice(i, 1);
+      }
+    }
     this.physics.integrateVelocity(this.fishbowl, scaledDt);
     this.physics.integrateAngularVelocity(this.fishbowl, scaledDt);
 
@@ -200,7 +208,7 @@ export class Game {
     
     this.renderer.clear();
     this.renderer.renderTerrain(this.level.terrain, this.camera);
-    this.renderer.renderEntities(this.level, this.camera);
+    this.renderer.renderEntities(this.level, this.camera, this.activeKeyFragments);
     this.renderer.renderFishbowl(this.fishbowl, this.camera);
     this.renderer.renderTentacle(this.tentacle, this.fishbowl, this.camera);
     
@@ -211,7 +219,8 @@ export class Game {
 
     // Check if reached finish
     const distToFinish = this.fishbowl.position.distance(this.level.finishPosition);
-    if (distToFinish < 30) {
+    const finishActive = this.activeKeyFragments.length === 0;
+    if (distToFinish < 30 && finishActive) {
       const debugInfo = 'LEVEL COMPLETE! Press ESC for menu';
       this.renderer.renderDebug(debugInfo);
       return;
@@ -223,6 +232,7 @@ export class Game {
       Velocity: ${this.fishbowl.velocity.magnitude().toFixed(1)}
       Angular Vel: ${this.fishbowl.angularVelocity.toFixed(2)}
       State: ${this.tentacle.isAttached ? 'Swinging' : this.fishbowl.isGrounded ? 'Grounded' : 'Airborne'}
+      Keys: ${this.level.keyFragments.length - this.activeKeyFragments.length}/${this.level.keyFragments.length}
       ${this.gameOver ? 'GAME OVER' : ''}
     `;
     this.renderer.renderDebug(debugInfo);

@@ -9,6 +9,7 @@ export class Level {
     this.terrain = new Terrain(width, height, useOrganic);
     this.startPosition = new Vector2D(100, 100);
     this.finishPosition = new Vector2D(width - 100, 100);
+    this.keyFragments = [];
     this.bounds = {
       left: 0,
       right: width,
@@ -59,6 +60,13 @@ export class Level {
 
     level.startPosition = new Vector2D(120, (rows - 5) * level.terrain.cellSize);
     level.finishPosition = new Vector2D(width - 200, 350);
+
+    // Add some test fragments
+    level.keyFragments = [
+      new Vector2D(500, 400),
+      new Vector2D(1000, 200),
+      new Vector2D(1800, 600)
+    ];
     
     return level;
   }
@@ -73,7 +81,8 @@ export class Level {
       height: this.height,
       terrain: this.terrain.toJSON(),
       startPosition: { x: this.startPosition.x, y: this.startPosition.y },
-      finishPosition: { x: this.finishPosition.x, y: this.finishPosition.y }
+      finishPosition: { x: this.finishPosition.x, y: this.finishPosition.y },
+      keyFragments: this.keyFragments.map(f => ({ x: f.x, y: f.y }))
     };
   }
 
@@ -84,6 +93,7 @@ export class Level {
     level.terrain = Terrain.fromJSON(data.terrain, data.width, data.height);
     level.startPosition = new Vector2D(data.startPosition.x, data.startPosition.y);
     level.finishPosition = new Vector2D(data.finishPosition.x, data.finishPosition.y);
+    level.keyFragments = (data.keyFragments || []).map(f => new Vector2D(f.x, f.y));
     return level;
   }
 }
