@@ -31,9 +31,9 @@ export const FISHBOWL = {
 };
 
 export const TENTACLE = {
-  MAX_LENGTH: 400,        // Max distance you can fire the tentacle
+  MAX_LENGTH: 600,        // Max distance you can fire the tentacle
   MIN_LENGTH: 10,         // Minimum you can contract the rope to
-  SPEED: 2000,            // How fast the rope flies through the air
+  SPEED: 2500,            // How fast the rope flies through the air
   CONTRACT_SPEED: 500,   // Speed of shortening rope with W (Increased for responsiveness)
   EXTEND_SPEED: 300,     // Speed of lengthening rope with S (Increased for responsiveness)
   SLIP_SPEED: 120,        // Slide speed on slippery terrain
