@@ -209,8 +209,8 @@ export class Game {
     this.renderer.clear();
     this.renderer.renderTerrain(this.level.terrain, this.camera);
     this.renderer.renderEntities(this.level, this.camera, this.activeKeyFragments);
-    this.renderer.renderFishbowl(this.fishbowl, this.camera);
     this.renderer.renderTentacle(this.tentacle, this.fishbowl, this.camera);
+    this.renderer.renderFishbowl(this.fishbowl, this.camera);
     
     // Show reticle only in manual mode when not currently connected
     if (!this.tentacle.isActive && this.aimMode === 'MANUAL') {

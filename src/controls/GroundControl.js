@@ -5,14 +5,10 @@ export class GroundControl {
   static apply(fishbowl, input, dt) {
     if (input.isLeft()) {
       fishbowl.velocity = fishbowl.velocity.add(new Vector2D(-PHYSICS.GROUND_SCOOT_FORCE * dt, 0));
-      // Visual roll
-      fishbowl.angularVelocity -= 15 * dt;
     }
     
     if (input.isRight()) {
       fishbowl.velocity = fishbowl.velocity.add(new Vector2D(PHYSICS.GROUND_SCOOT_FORCE * dt, 0));
-      // Visual roll
-      fishbowl.angularVelocity += 15 * dt;
     }
     
     if (input.isJump()) {

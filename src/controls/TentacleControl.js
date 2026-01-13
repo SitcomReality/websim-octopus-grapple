@@ -112,9 +112,9 @@ export class TentacleControl {
       fishbowl.velocity = fishbowl.velocity.multiply(0.7);
     }
     
-    fishbowl.angularVelocity *= 0.1;
-
-    // (Facing direction is now only updated while grounded in Game.js)
+    // Reset angular momentum to prevent spinning on release, 
+    // but let the restorative spring handle the orientation.
+    fishbowl.angularVelocity = 0;
 
     tentacle.detach();
   }

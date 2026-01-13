@@ -151,6 +151,11 @@ export class Renderer {
       this.ctx.translate(-camera.position.x, -camera.position.y);
     }
     this.ctx.translate(pos.x, pos.y);
+    
+    // Apply facing flip horizontally
+    this.ctx.scale(fishbowl.facingRight ? 1 : -1, 1);
+    
+    // Apply rotation (tilt)
     this.ctx.rotate(fishbowl.rotation);
     
     if (this.bowlopusSprite.complete) {

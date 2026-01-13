@@ -14,18 +14,29 @@ export class Fishbowl {
   }
 
   update(dt) {
-    // Angular velocity naturally decays
-    // More aggressive decay on ground to help "eye" settle
-    const friction = this.isGrounded ? 0.85 : 0.98;
+    // High angular friction to help stabilize tilt
+    const friction = this.isGrounded ? 0.8 : 0.92;
     this.angularVelocity *= friction;
     
-    // When grounded and moving very slowly, nudge rotation to align eye with facing
-    if (this.isGrounded && Math.abs(this.velocity.x) < 50) {
-      const targetRot = this.facingRight ? 0 : Math.PI;
-      let diff = targetRot - this.rotation;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      this.rotation += diff * 5 * dt;
+    // Upright restorative spring (pull rotation back to 0)
+    // This allows the bowl to "tilt" during swings or movement but never spin.
+    const springK = 120; // Strength of upright pull
+    const damping = 15;  // Internal damping for the tilt spring
+    
+    // Calculate spring torque
+    let springTorque = -springK * this.rotation - damping * this.angularVelocity;
+    
+    // Apply torque to angular velocity
+    this.angularVelocity += springTorque * dt;
+
+    // Clamp rotation to prevent extreme tilts (e.g. max 45 degrees)
+    const maxTilt = Math.PI / 4;
+    if (this.rotation > maxTilt) {
+      this.rotation = maxTilt;
+      this.angularVelocity = Math.min(0, this.angularVelocity);
+    } else if (this.rotation < -maxTilt) {
+      this.rotation = -maxTilt;
+      this.angularVelocity = Math.max(0, this.angularVelocity);
     }
   }
 
