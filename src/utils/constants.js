@@ -50,14 +50,14 @@ export const TIME_DILATION = {
 };
 
 export const CONTROLS = {
-  RETICLE_MIN_ANGLE: -Math.PI / 2, // Straight up
-  RETICLE_MAX_ANGLE: Math.PI / 2,  // Straight down
+  RETICLE_MIN_ANGLE: -Math.PI * 0.75, // Up and 45 deg backward
+  RETICLE_MAX_ANGLE: Math.PI / 2,     // Straight down
   RETICLE_ROTATION_SPEED: 6,
   RETICLE_DISTANCE: 100,
 };
 
 export const AIM = {
-  SWING_RELEASE_CLAMP: 30 * Math.PI / 180, // Max angle from vertical (30 deg)
+  SWING_RELEASE_CLAMP: 45 * Math.PI / 180, // Max angle from vertical (45 deg)
   GROUND_RESET_DELAY: 0.05, // Time stationary before manual aim returns
   STATIONARY_VELOCITY: 10,  // Velocity considered "stopped"
 };
