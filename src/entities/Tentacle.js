@@ -90,9 +90,9 @@ export class Tentacle {
     if (!this.isAttached || !this.anchorPoint) return;
     if (!terrain) return;
 
-    const STEP = 6; // Slightly larger step to reduce sensitivity in tight corners
-    const MIN_WRAP_DISTANCE = 25; // Be more conservative about creating new wrap points
-    const MIN_ANGLE_DEVIATION = 0.35; // Require ~20 degrees of rope direction change to wrap
+    const STEP = 4;
+    const MIN_WRAP_DISTANCE = 25;
+    const MIN_WRAP_ANGLE_COS = 0.995; // ~5.7 degrees. If angle change is smaller, don't wrap.
 
     // --- Wrapping: check segment from fishbowl to current effective anchor ---
     const currentAnchor = this.getEffectiveAttachPoint();
@@ -117,7 +117,7 @@ export class Tentacle {
           const approxX = Math.floor(hitPoint.x / terrain.cellSize);
           const approxY = Math.floor(hitPoint.y / terrain.cellSize);
           const quad = terrain.getCellQuad(approxX, approxY);
-
+          
           if (quad) {
             let bestVert = quad[0];
             let minDist = hitPoint.distance(quad[0]);
@@ -128,31 +128,25 @@ export class Tentacle {
                 bestVert = quad[i];
               }
             }
-
-            // Nudge the wrap point slightly outward to prevent immediate self-occlusion during unwrap checks
+            
+            // Nudge the wrap point outward to prevent immediate self-occlusion during unwrap checks
             const cellCenter = new Vector2D((approxX + 0.5) * terrain.cellSize, (approxY + 0.5) * terrain.cellSize);
             const nudgeDir = bestVert.subtract(cellCenter).normalize();
-            const finalWrapPoint = bestVert.add(nudgeDir.multiply(2));
+            const finalWrapPoint = bestVert.add(nudgeDir.multiply(5)); // Increased nudge for stability
 
             const lastRef = this.wrapPoints.length
               ? this.wrapPoints[this.wrapPoints.length - 1]
               : this.anchorPoint;
+            
+            const toNewWrap = finalWrapPoint.subtract(fishbowlPos).normalize();
+            const toCurrentAnchor = currentAnchor.subtract(fishbowlPos).normalize();
+            const similarity = toNewWrap.dot(toCurrentAnchor);
 
-            // Conservative checks: distance threshold and angular deviation check to avoid tiny/negligible wraps
-            const distBetweenRefs = lastRef.distance(finalWrapPoint);
-            const distFromBowl = fishbowlPos.distance(finalWrapPoint);
-
-            // Angle before (toward lastRef) and after (toward finalWrapPoint)
-            const angleBefore = Math.atan2(lastRef.y - fishbowlPos.y, lastRef.x - fishbowlPos.x);
-            const angleAfter = Math.atan2(finalWrapPoint.y - fishbowlPos.y, finalWrapPoint.x - fishbowlPos.x);
-            let angDiff = Math.abs(angleAfter - angleBefore);
-            while (angDiff > Math.PI) angDiff = Math.abs(angDiff - Math.PI * 2);
-
-            // Only add wrap if it is meaningfully different and respects distance minima
-            if (distBetweenRefs > MIN_WRAP_DISTANCE &&
-                distFromBowl > MIN_WRAP_DISTANCE &&
-                angDiff > MIN_ANGLE_DEVIATION) {
-              this.wrapPoints.push(finalWrapPoint);
+            // Only wrap if the angle changes significantly AND we meet distance requirements
+            if (similarity < MIN_WRAP_ANGLE_COS && 
+                lastRef.distance(finalWrapPoint) > MIN_WRAP_DISTANCE && 
+                fishbowlPos.distance(finalWrapPoint) > MIN_WRAP_DISTANCE) {
+               this.wrapPoints.push(finalWrapPoint);
             }
           }
         }

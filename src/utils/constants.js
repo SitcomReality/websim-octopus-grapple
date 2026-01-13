@@ -11,7 +11,7 @@ export const PHYSICS = {
   SWING_TORQUE: 18000,           // Power of lateral swinging via A/D keys (affects angular velocity)
   SWING_TANGENTIAL_FORCE: 0.35,  // How much swing rotation "pushes" the fishbowl linearly
   SWING_STIFFNESS: 6.0,          // How hard the rope pulls to maintain target length (Ninja Rope feel)
-  SWING_RADIAL_DAMPING: 0.2,     // Damps movement along the rope radius (reduces 'bounciness' / yo-yo effect)
+  SWING_RADIAL_DAMPING: 0.5,     // Damps movement along the rope radius (reduces 'bounciness' / yo-yo effect)
   SWING_GRAVITY_TORQUE_SCALE: 7, // How much gravity affects the speed of the swing arc
   SWING_ANGULAR_FRICTION: 0.92,  // Air resistance specifically for the swinging arc motion
   SWING_MIN_LENGTH_CLAMP: 5,     // Minimum math distance to avoid gimbal lock/division errors
