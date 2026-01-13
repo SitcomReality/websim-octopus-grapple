@@ -11,6 +11,15 @@ export class Renderer {
     // Load Bowlopus sprite
     this.bowlopusSprite = new Image();
     this.bowlopusSprite.src = 'bowlopus.png';
+
+    // Load terrain texture for default solid terrain
+    this.terrainTexture = new Image();
+    this.terrainTexture.src = 'terrain.jpg';
+    this.terrainPattern = null;
+    this.terrainTexture.onload = () => {
+      // Create repeating pattern once the image is loaded
+      this.terrainPattern = this.ctx.createPattern(this.terrainTexture, 'repeat');
+    };
   }
 
   clear() {
@@ -40,7 +49,13 @@ export class Renderer {
         if (cellType !== TERRAIN_TYPES.AIR) {
           switch (cellType) {
             case TERRAIN_TYPES.SOLID:
-              this.ctx.fillStyle = RENDERING.TERRAIN_COLOR;
+              // Use textured fill for default solid terrain if available
+              if (this.terrainPattern) {
+                this.ctx.fillStyle = this.terrainPattern;
+              } else {
+                // Fallback to flat color until texture is ready
+                this.ctx.fillStyle = RENDERING.TERRAIN_COLOR;
+              }
               break;
             case TERRAIN_TYPES.SLIPPERY:
               this.ctx.fillStyle = RENDERING.TERRAIN_SLIPPERY_COLOR;
