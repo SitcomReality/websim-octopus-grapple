@@ -64,7 +64,7 @@ export const AIM = {
 
 export const RENDERING = {
   CANVAS_WIDTH: 1200,
-  CANVAS_HEIGHT: 800,
+  CANVAS_HEIGHT: 1200,
   BACKGROUND_COLOR: 'transparent',
   TERRAIN_COLOR: '#444',
   TERRAIN_SLIPPERY_COLOR: '#668',
