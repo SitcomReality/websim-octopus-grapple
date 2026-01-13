@@ -13,13 +13,13 @@ export const PHYSICS = {
   SWING_STIFFNESS: 40.0,         // How hard the rope pulls to maintain target length (Increased for rigidity)
   SWING_RADIAL_DAMPING: 0.95,    // Damps movement along the rope radius (Increased to kill bounce)
   SWING_GRAVITY_TORQUE_SCALE: 7, // How much gravity affects the speed of the swing arc
-  SWING_ANGULAR_FRICTION: 0.92,  // Air resistance specifically for the swinging arc motion
+  SWING_ANGULAR_FRICTION: 0.97,  // Air resistance specifically for the swinging arc motion
   SWING_MIN_LENGTH_CLAMP: 5,     // Minimum math distance to avoid gimbal lock/division errors
   MAX_SWING_ANGLE: Math.PI / 4,  // Clamped visual angle (mostly for logic constraints)
 
   // Settling damping: additional, tunable damping applied while swinging to bleed off residual energy
   // SMALL values produce gentle settling; larger values make the player come to rest faster.
-  SWING_SETTLE_DAMPING: 4,       // Multiplier for angular damping (applied as angularVelocity -= angularVelocity * SWING_SETTLE_DAMPING * dt)
+  SWING_SETTLE_DAMPING: 8,       // Multiplier for angular damping (applied as angularVelocity -= angularVelocity * SWING_SETTLE_DAMPING * dt)
   SWING_RADIAL_SETTLE: 0.6,        // Multiplier for extra radial velocity damping when nearly settled
   SWING_ANGULAR_THRESHOLD: 0.6,    // Angular velocity below which extra settling logic engages
   SWING_RADIAL_THRESHOLD: 20       // Radial velocity below which extra settling logic engages
