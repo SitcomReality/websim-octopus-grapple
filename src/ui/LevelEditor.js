@@ -122,10 +122,22 @@ export class LevelEditor {
   }
 
   setupMouseHandlers() {
+    // Helper to convert raw client deltas to canvas-space deltas (accounts for CSS scaling)
+    const getCanvasScale = () => {
+      const rect = this.canvas.getBoundingClientRect();
+      return {
+        scaleX: this.canvas.width / rect.width,
+        scaleY: this.canvas.height / rect.height,
+        rect
+      };
+    };
+
     this.canvas.addEventListener('mousedown', (e) => {
       if (e.button === 1 || e.shiftKey) { // Middle click or shift+click for pan
         this.isPanning = true;
-        this.lastMouse = { x: e.clientX, y: e.clientY };
+        // store client coordinates and current canvas rect/scale for correct delta calculation
+        const { rect } = getCanvasScale();
+        this.lastMouse = { x: e.clientX, y: e.clientY, rect };
         e.preventDefault();
       } else {
         this.isDrawing = true;
@@ -135,34 +147,43 @@ export class LevelEditor {
     
     this.canvas.addEventListener('mousemove', (e) => {
       if (this.isPanning) {
-        const dx = this.lastMouse.x - e.clientX;
-        const dy = this.lastMouse.y - e.clientY;
-        this.camera.move(dx, dy);
-        this.lastMouse = { x: e.clientX, y: e.clientY };
+        const { scaleX, scaleY, rect } = getCanvasScale();
+        // Use the original stored rect to compute consistent screen deltas
+        const last = this.lastMouse;
+        const dxClient = last.x - e.clientX;
+        const dyClient = last.y - e.clientY;
+        // Convert client-space delta into canvas/world-space delta
+        const dxCanvas = dxClient * (this.canvas.width / rect.width);
+        const dyCanvas = dyClient * (this.canvas.height / rect.height);
+        this.camera.move(dxCanvas, dyCanvas);
+        this.lastMouse = { x: e.clientX, y: e.clientY, rect };
       } else if (this.isDrawing && this.mode === 'terrain') {
         this.handleMouse(e);
       }
     });
     
-    this.canvas.addEventListener('mouseup', () => {
+    const stopInteraction = () => {
       this.isDrawing = false;
       this.isPanning = false;
-    });
-    
-    this.canvas.addEventListener('mouseleave', () => {
-      this.isDrawing = false;
-      this.isPanning = false;
-    });
+    };
+
+    this.canvas.addEventListener('mouseup', stopInteraction);
+    this.canvas.addEventListener('mouseleave', stopInteraction);
   }
 
   handleMouse(e) {
+    // Map client coordinates to canvas pixel coordinates, accounting for CSS scaling
     const rect = this.canvas.getBoundingClientRect();
-    const screenX = e.clientX - rect.left;
-    const screenY = e.clientY - rect.top;
-    
-    // Convert to world space
-    const worldX = screenX + this.camera.position.x;
-    const worldY = screenY + this.camera.position.y;
+    const scaleX = this.canvas.width / rect.width;
+    const scaleY = this.canvas.height / rect.height;
+
+    // client -> canvas pixel
+    const canvasX = (e.clientX - rect.left) * scaleX;
+    const canvasY = (e.clientY - rect.top) * scaleY;
+
+    // canvas pixel -> world (add camera offset)
+    const worldX = canvasX + this.camera.position.x;
+    const worldY = canvasY + this.camera.position.y;
     
     if (this.mode === 'terrain') {
       const cellX = Math.floor(worldX / this.level.terrain.cellSize);
