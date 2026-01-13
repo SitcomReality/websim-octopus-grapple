@@ -11,7 +11,7 @@ export const PHYSICS = {
   SWING_TORQUE: 18000,           // Power of lateral swinging via A/D keys (affects angular velocity)
   SWING_TANGENTIAL_FORCE: 0.35,  // How much swing rotation "pushes" the fishbowl linearly
   SWING_STIFFNESS: 6.0,          // How hard the rope pulls to maintain target length (Ninja Rope feel)
-  SWING_RADIAL_DAMPING: 0.5,     // Damps movement along the rope radius (reduces 'bounciness' / yo-yo effect)
+  SWING_RADIAL_DAMPING: 0.7,     // Damps movement along the rope radius (reduces 'bounciness' / yo-yo effect)
   SWING_GRAVITY_TORQUE_SCALE: 7, // How much gravity affects the speed of the swing arc
   SWING_ANGULAR_FRICTION: 0.92,  // Air resistance specifically for the swinging arc motion
   SWING_MIN_LENGTH_CLAMP: 5,     // Minimum math distance to avoid gimbal lock/division errors
@@ -19,7 +19,7 @@ export const PHYSICS = {
 
   // Settling damping: additional, tunable damping applied while swinging to bleed off residual energy
   // SMALL values produce gentle settling; larger values make the player come to rest faster.
-  SWING_SETTLE_DAMPING: 3.0,       // Multiplier for angular damping (applied as angularVelocity -= angularVelocity * SWING_SETTLE_DAMPING * dt)
+  SWING_SETTLE_DAMPING: 4,       // Multiplier for angular damping (applied as angularVelocity -= angularVelocity * SWING_SETTLE_DAMPING * dt)
   SWING_RADIAL_SETTLE: 0.6,        // Multiplier for extra radial velocity damping when nearly settled
   SWING_ANGULAR_THRESHOLD: 0.6,    // Angular velocity below which extra settling logic engages
   SWING_RADIAL_THRESHOLD: 20       // Radial velocity below which extra settling logic engages
@@ -32,9 +32,9 @@ export const FISHBOWL = {
 
 export const TENTACLE = {
   MAX_LENGTH: 400,        // Max distance you can fire the tentacle
-  MIN_LENGTH: 40,         // Minimum you can contract the rope to
+  MIN_LENGTH: 10,         // Minimum you can contract the rope to
   SPEED: 1500,            // How fast the rope flies through the air
-  CONTRACT_SPEED: 300,    // Speed of shortening rope with W
+  CONTRACT_SPEED: 500,    // Speed of shortening rope with W
   EXTEND_SPEED: 300,      // Speed of lengthening rope with S
   SLIP_SPEED: 120,        // Slide speed on slippery terrain
   SPRING_CONSTANT: 0.05,  // Base elasticity (multiplied by stiffness in physics loop)
