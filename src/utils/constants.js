@@ -3,7 +3,7 @@ export const PHYSICS = {
   GROUND_FRICTION: 0.85,    // Lateral friction when on ground (0-1)
   AIR_FRICTION: 0.995,      // Drag when flying (0-1)
   TENTACLE_FRICTION: 0.998, // Drag when swinging (higher = less speed lost)
-  GROUND_SCOOT_FORCE: 400,  // Speed of movement on ground
+  GROUND_SCOOT_FORCE: 1000,  // Speed of movement on ground
   AIR_CONTROL_FORCE: 80,    // Maneuverability in mid-air
   JUMP_FORCE: 350,          // Strength of ground jump
   
@@ -33,7 +33,7 @@ export const FISHBOWL = {
 export const TENTACLE = {
   MAX_LENGTH: 400,        // Max distance you can fire the tentacle
   MIN_LENGTH: 10,         // Minimum you can contract the rope to
-  SPEED: 1500,            // How fast the rope flies through the air
+  SPEED: 2000,            // How fast the rope flies through the air
   CONTRACT_SPEED: 500,   // Speed of shortening rope with W (Increased for responsiveness)
   EXTEND_SPEED: 300,     // Speed of lengthening rope with S (Increased for responsiveness)
   SLIP_SPEED: 120,        // Slide speed on slippery terrain
