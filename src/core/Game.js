@@ -89,15 +89,7 @@ export class Game {
       }
     }
 
-    // Centralized facing direction logic.
-    // Facing only changes while on the ground.
-    if (this.fishbowl.isGrounded) {
-      if (this.input.isLeft()) {
-        this.fishbowl.setFacingDirection(false);
-      } else if (this.input.isRight()) {
-        this.fishbowl.setFacingDirection(true);
-      }
-    }
+
 
     // Handle input states
     const firePressed = this.input.isFire();
@@ -205,6 +197,20 @@ export class Game {
 
     // Collision detection
     this.collisionDetector.checkFishbowlTerrain(this.fishbowl);
+
+    // Reliable grounded-facing logic: update facing after physics/collision using actual horizontal velocity
+    // so brief input/state transitions (like landing or locked-aim moments) don't invert facing.
+    if (this.fishbowl.isGrounded) {
+      const velX = this.fishbowl.velocity.x;
+      const VELOCITY_FACE_THRESHOLD = 10; // px/s — if scooting, prefer velocity sign
+      if (Math.abs(velX) > VELOCITY_FACE_THRESHOLD) {
+        this.fishbowl.setFacingDirection(velX > 0);
+      } else {
+        // Fallback: if barely moving, allow explicit input to flip orientation
+        if (this.input.isLeft()) this.fishbowl.setFacingDirection(false);
+        else if (this.input.isRight()) this.fishbowl.setFacingDirection(true);
+      }
+    }
 
     // Check game over
     if (this.level.isOutOfBounds(this.fishbowl.position)) {
