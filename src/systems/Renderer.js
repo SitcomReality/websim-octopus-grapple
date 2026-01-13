@@ -206,9 +206,9 @@ export class Renderer {
     this.ctx.restore();
   }
 
-  renderReticle(fishbowl, reticleAngle, camera) {
+  renderReticle(fishbowl, localAngle, camera) {
     const distance = CONTROLS.RETICLE_DISTANCE;
-    const worldAngle = fishbowl.facingRight ? reticleAngle : Math.PI - reticleAngle;
+    const worldAngle = fishbowl.facingRight ? localAngle : Math.PI - localAngle;
     
     const reticleX = fishbowl.position.x + Math.cos(worldAngle) * distance;
     const reticleY = fishbowl.position.y + Math.sin(worldAngle) * distance;
