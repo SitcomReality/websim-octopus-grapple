@@ -50,8 +50,10 @@ export const TIME_DILATION = {
 };
 
 export const CONTROLS = {
-  RETICLE_MIN_ANGLE: -Math.PI * 0.75, // Up and 45 deg backward
-  RETICLE_MAX_ANGLE: Math.PI / 2,     // Straight down
+  // Manual reticle local angle range is limited to 180 degrees on the side the player faces:
+  // -PI/2 (straight up) .. +PI/2 (straight down) relative to the facing side.
+  RETICLE_MIN_ANGLE: -Math.PI / 2,
+  RETICLE_MAX_ANGLE: Math.PI / 2,
   RETICLE_ROTATION_SPEED: 6,
   RETICLE_DISTANCE: 100,
 };

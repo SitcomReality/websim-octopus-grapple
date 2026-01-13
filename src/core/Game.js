@@ -63,10 +63,37 @@ export class Game {
     this.backgroundSystem.update(dt, timeScale);
 
     // AIMING STATE MACHINE
-    // If stationary on ground for a moment, unlock manual aim
+    // If stationary on ground for a moment, unlock manual aim.
+    // When returning to MANUAL, ensure the reticle uses the last set auto-aim
+    // but mirrored/clamped so it stays on the correct side (180° range).
     if (this.fishbowl.isGrounded && this.fishbowl.velocity.magnitude() < AIM.STATIONARY_VELOCITY) {
       this.groundStationaryTime += dt;
       if (this.groundStationaryTime > AIM.GROUND_RESET_DELAY) {
+        // Transition to manual aim. Preserve the last auto/locked angle,
+        // but mirror it to match current facing and clamp to allowed local range.
+        // Convert current stored local angle into a world angle and then back into
+        // a local angle relative to current facing to ensure it sits on the correct side.
+        // If reticle was previously locked by swing, this.reticleAngle already holds that local value.
+        // Calculate worldAngle corresponding to stored local angle (interpreting stored value as local).
+        let storedLocal = this.reticleAngle;
+        // Derive world angle from stored local and the facing that was used when it was set.
+        // If there's no ambiguity, we just recompute local for current facing:
+        let mirroredLocal;
+        if (this.fishbowl.facingRight) {
+          // Local is as-is for right-facing
+          mirroredLocal = storedLocal;
+        } else {
+          // For left-facing, mirror the local angle across vertical: local' = PI - world
+          // But since storedLocal may already be a local for the previous facing, this mirrors it into current-facing local space.
+          mirroredLocal = Math.PI - storedLocal;
+        }
+        // Clamp into the strict per-side 180° range
+        const minA = CONTROLS.RETICLE_MIN_ANGLE;
+        const maxA = CONTROLS.RETICLE_MAX_ANGLE;
+        if (mirroredLocal < minA) mirroredLocal = minA;
+        if (mirroredLocal > maxA) mirroredLocal = maxA;
+        this.reticleAngle = mirroredLocal;
+
         this.aimMode = 'MANUAL';
       }
     } else {
