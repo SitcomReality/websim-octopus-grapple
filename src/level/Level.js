@@ -20,56 +20,46 @@ export class Level {
   static createTestLevel() {
     const width = RENDERING.CANVAS_WIDTH * 2; // Double width test level
     const level = new Level(width, RENDERING.CANVAS_HEIGHT, true);
+    
+    const { cols, rows } = level.terrain;
 
-    // Floor (keep a deeper floor to match taller level)
-    const floorStartRow = level.terrain.rows - 4;
-    level.terrain.fillRect(0, floorStartRow, level.terrain.cols, level.terrain.rows, TERRAIN_TYPES.SOLID);
+    // Floor (bottom 3 rows)
+    level.terrain.fillRect(0, rows - 3, cols, rows, TERRAIN_TYPES.SOLID);
+    
+    // Left wall
+    level.terrain.fillRect(0, 0, 2, rows, TERRAIN_TYPES.SOLID);
+    
+    // Right wall
+    level.terrain.fillRect(cols - 2, 0, cols, rows, TERRAIN_TYPES.SOLID);
+    
+    // Ceiling
+    level.terrain.fillRect(0, 0, cols, 2, TERRAIN_TYPES.SOLID);
+    
+    // LOW PLATFORMS (Easy start)
+    level.terrain.fillRect(6, 22, 16, 24, TERRAIN_TYPES.SOLID);
+    level.terrain.fillRect(20, 24, 30, 26, TERRAIN_TYPES.SOLID);
 
-    // Walls and ceiling
-    level.terrain.fillRect(0, 0, 2, level.terrain.rows, TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(level.terrain.cols - 2, 0, level.terrain.cols, level.terrain.rows, TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(0, 0, level.terrain.cols, 2, TERRAIN_TYPES.SOLID);
+    // MID HEIGHT PLATFORMS
+    level.terrain.fillRect(14, 15, 24, 17, TERRAIN_TYPES.SOLID);
+    level.terrain.fillRect(32, 18, 42, 20, TERRAIN_TYPES.SOLID);
+    level.terrain.fillRect(48, 22, 56, 24, TERRAIN_TYPES.SOLID);
 
-    // Start area platforms (clustered low)
-    level.terrain.fillRect(6, Math.max(6, level.terrain.rows - 18), 16, Math.max(8, level.terrain.rows - 14), TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(10, Math.max(4, level.terrain.rows - 28), 14, Math.max(6, level.terrain.rows - 26), TERRAIN_TYPES.SOLID);
+    // HIGH PLATFORMS (Tarzan swing zones)
+    level.terrain.fillRect(8, 8, 14, 10, TERRAIN_TYPES.SOLID);
+    level.terrain.fillRect(26, 10, 36, 12, TERRAIN_TYPES.SOLID);
+    level.terrain.fillRect(44, 6, 52, 8, TERRAIN_TYPES.SOLID);
+    
+    // SMALL SWING ANCHORS (Ceiling hung)
+    level.terrain.fillRect(18, 2, 20, 6, TERRAIN_TYPES.SOLID);
+    level.terrain.fillRect(38, 2, 40, 7, TERRAIN_TYPES.SOLID);
+    level.terrain.fillRect(54, 2, 56, 6, TERRAIN_TYPES.SOLID);
 
-    // A vertical stagger of platforms for Tarzan-style chaining with varied heights
-    level.terrain.fillRect(18, Math.max(8, level.terrain.rows - 32), 26, Math.max(10, level.terrain.rows - 30), TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(24, Math.max(4, level.terrain.rows - 46), 29, Math.max(6, level.terrain.rows - 44), TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(30, Math.max(2, level.terrain.rows - 64), 36, Math.max(4, level.terrain.rows - 62), TERRAIN_TYPES.SOLID);
+    // SLIPPERY CHALLENGE
+    level.terrain.fillRect(30, 14, 38, 15, TERRAIN_TYPES.SLIPPERY);
 
-    // Central bridging platforms at different vertical levels
-    level.terrain.fillRect(34, Math.max(12, level.terrain.rows - 80), 40, Math.max(14, level.terrain.rows - 78), TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(38, Math.max(20, level.terrain.rows - 100), 46, Math.max(22, level.terrain.rows - 98), TERRAIN_TYPES.SOLID);
-
-    // High small platforms for advanced swings
-    level.terrain.fillRect(26, Math.max(1, level.terrain.rows - 140), 29, Math.max(2, level.terrain.rows - 138), TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(40, Math.max(1, level.terrain.rows - 120), 44, Math.max(2, level.terrain.rows - 118), TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(50, Math.max(2, level.terrain.rows - 160), 54, Math.max(4, level.terrain.rows - 158), TERRAIN_TYPES.SOLID);
-
-    // Approaching finish: mid-height platform cluster
-    level.terrain.fillRect(48, Math.max(30, level.terrain.rows - 90), 56, Math.max(32, level.terrain.rows - 88), TERRAIN_TYPES.SOLID);
-    level.terrain.fillRect(60, Math.max(24, level.terrain.rows - 70), 66, Math.max(26, level.terrain.rows - 68), TERRAIN_TYPES.SOLID);
-
-    // Small decorative/stepping ledges across the map to add vertical variety
-    for (let x = 12; x < 68; x += 8) {
-      const yOffset = Math.floor((Math.sin(x * 0.5) + 1) * 8); // vary heights
-      const yRow = Math.max(4, level.terrain.rows - (40 + yOffset));
-      level.terrain.fillRect(x, yRow, x + 1, yRow + 1, TERRAIN_TYPES.SOLID);
-    }
-
-    // Start/finish positions adjusted for taller world
-    // Place the start a bit to the right and a couple of cells above the first platform
-    const startOffsetCols = 2; // shift slightly to the right
-    const abovePlatformRows = 2; // number of cells above the first platform
-    const firstPlatformRow = Math.max(6, level.terrain.rows - 18);
-    level.startPosition = new Vector2D(
-      120 + startOffsetCols * level.terrain.cellSize,
-      (firstPlatformRow - abovePlatformRows) * level.terrain.cellSize
-    );
-    level.finishPosition = new Vector2D(width - 200, Math.max(200, level.terrain.cellSize * 6));
-
+    level.startPosition = new Vector2D(120, (rows - 5) * level.terrain.cellSize);
+    level.finishPosition = new Vector2D(width - 200, 350);
+    
     return level;
   }
 

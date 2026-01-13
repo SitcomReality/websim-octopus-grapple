@@ -31,7 +31,7 @@ canvas {
   max-height: 100%;
   width: auto;
   height: auto;
-  aspect-ratio: 3 / 2; /* Matches 1200x800 */
+  aspect-ratio: 1 / 1; /* Matches 1200x1200 */
 }
 
 #bg-canvas {
