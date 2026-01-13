@@ -60,7 +60,14 @@ export class Level {
     }
 
     // Start/finish positions adjusted for taller world
-    level.startPosition = new Vector2D(120, level.terrain.rows * level.terrain.cellSize - 120);
+    // Place the start a bit to the right and a couple of cells above the first platform
+    const startOffsetCols = 2; // shift slightly to the right
+    const abovePlatformRows = 2; // number of cells above the first platform
+    const firstPlatformRow = Math.max(6, level.terrain.rows - 18);
+    level.startPosition = new Vector2D(
+      120 + startOffsetCols * level.terrain.cellSize,
+      (firstPlatformRow - abovePlatformRows) * level.terrain.cellSize
+    );
     level.finishPosition = new Vector2D(width - 200, Math.max(200, level.terrain.cellSize * 6));
 
     return level;
