@@ -15,7 +15,18 @@ export class Fishbowl {
 
   update(dt) {
     // Angular velocity naturally decays
-    this.angularVelocity *= 0.98;
+    // More aggressive decay on ground to help "eye" settle
+    const friction = this.isGrounded ? 0.85 : 0.98;
+    this.angularVelocity *= friction;
+    
+    // When grounded and moving very slowly, nudge rotation to align eye with facing
+    if (this.isGrounded && Math.abs(this.velocity.x) < 50) {
+      const targetRot = this.facingRight ? 0 : Math.PI;
+      let diff = targetRot - this.rotation;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.rotation += diff * 5 * dt;
+    }
   }
 
   setGrounded(grounded) {

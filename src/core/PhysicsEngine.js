@@ -21,6 +21,10 @@ export class PhysicsEngine {
   integrateAngularVelocity(entity, dt) {
     if (entity.angularVelocity !== undefined) {
       entity.rotation += entity.angularVelocity * dt;
+      
+      // Normalize rotation to -PI to PI to prevent overflow over long sessions
+      while (entity.rotation > Math.PI) entity.rotation -= Math.PI * 2;
+      while (entity.rotation < -Math.PI) entity.rotation += Math.PI * 2;
     }
   }
 
