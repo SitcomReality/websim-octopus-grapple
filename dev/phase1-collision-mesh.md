@@ -1,51 +1,24 @@
 # Phase 1 – Collision Mesh (Geometry)
 
-## Goals
+Goal: Introduce an explicit edge-based terrain collision mesh and decouple wrapping/collision from the jittered grid representation.
 
-- Introduce a **surface-centric collision mesh** built from edges instead of relying on cell adjacency for rope logic.
-- Keep existing **grid-based terrain + fishbowl collision** functioning while we derive edges from the current `Terrain` implementation.
-- Prepare a reusable edge query API for both fishbowl collision (later) and rope wrapping.
+We keep the existing `Terrain` grid only as a *source* for mesh generation and for editor authoring – not for rope collision or detailed physics.
 
 ---
 
-## Existing Systems & Files Involved
+## 1. New Core Types
 
-**Core terrain & collision:**
-- `src/level/Terrain.js`  
-  - Currently stores `cells[y][x]`, organic `vertices`, `getCellQuad`, and point queries.
-- `src/systems/CollisionDetector.js`  
-  - Uses terrain cell neighbors and `getCellQuad` to detect bowl-terrain collision.
-  - Uses `getCellAtPosition` for tentacle segment hits.
-- `src/utils/Vector2D.js`  
-  - Used for points, distances, and normals.
-- `src/utils/constants.js`  
-  - `TERRAIN_TYPES`, `COLLISION.TERRAIN_CELL_SIZE` etc.
+### 1.1 `TerrainEdge`
 
-**Rope / wrapping (for later phases but relevant context):**
-- `src/entities/Tentacle.js`  
-  - Has `wrapPoints`, `updateWrapping`, `getEffectiveAttachPoint`, etc.
-- `src/core/Game.js`  
-  - Calls `tentacle.updateWrapping(this.level.terrain, this.fishbowl.position);`
+**New file**: `src/level/TerrainEdge.js`
 
----
-
-## New Data Structures
-
-### TerrainEdge
-
-**New file:**
-- `src/terrain/TerrainEdge.js` (new)
-
-**Responsibility:**
-- Represents a single collision edge (line segment) with a precomputed outward normal and material.
-
-**Structure (conceptual):**
 ```js
+// Pseudo-API sketch – to be implemented in Phase 1
 export class TerrainEdge {
   constructor(p1, p2, normal, material) {
     this.p1 = p1;         // Vector2D
     this.p2 = p2;         // Vector2D
-    this.normal = normal; // Vector2D (points toward AIR)
+    this.normal = normal; // unit Vector2D pointing toward air
     this.material = material; // 'solid' | 'slippery' | 'non_attachable'
   }
 }
