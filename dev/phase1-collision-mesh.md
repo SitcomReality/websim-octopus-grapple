@@ -1,3 +1,4 @@
+<<<<<<< SEARCH
 # Phase 1 – Collision Mesh (Geometry)
 
 Goal: Introduce an explicit edge-based terrain collision mesh and decouple wrapping/collision from the jittered grid representation.
