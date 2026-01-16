@@ -98,15 +98,25 @@ export class Tentacle {
     if (!this.isAttached || !this.anchorPoint) return;
     if (!collisionMesh) return;
 
-    const pivots = RopeSolver.solvePath(fishbowlPos, this.anchorPoint, collisionMesh);
-    // RopeSolver returns plain objects with x/y; convert to Vector2D for consistency
+    // RopeSolver now returns { pivots, hits }
+    const result = RopeSolver.solvePath(fishbowlPos, this.anchorPoint, collisionMesh);
+    const pivots = result.pivots || [];
+    const hits = result.hits || [];
+
+    // Convert pivots into Vector2D
     this.wrapPoints = pivots.map(p => new Vector2D(p.x, p.y));
 
-    // Store debug info for renderer to visualize the solver state
+    // Store debug info for renderer to visualize solver state and hits
     this.lastSolveDebug = {
       bowlPos: fishbowlPos.clone(),
       anchor: this.anchorPoint.clone(),
-      pivots: pivots.map(p => ({ x: p.x, y: p.y }))
+      pivots: pivots.map(p => ({ x: p.x, y: p.y })),
+      hits: hits.map(h => ({
+        iter: h.iter,
+        t: h.t,
+        point: { x: h.point.x, y: h.point.y },
+        edge: h.edge // renderer can draw edge and its normal
+      }))
     };
   }
 

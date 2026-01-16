@@ -1,65 +1,62 @@
 import { COLLISION, DEBUG } from '../utils/constants.js';
 
+/**
+ * RopeSolver with optional verbose debugging output.
+ *
+ * Changed: solvePath now returns an object with:
+ *   { pivots: [{x,y}, ...], hits: [{ point:{x,y}, edge, t, iter }, ...] }
+ * so callers (Tentacle) can display per-iteration intersection points and normals.
+ */
 export class RopeSolver {
   /**
    * Solve rope path Fishbowl -> pivots[] -> baseAnchor using iterative line clipping.
    *
-   * Geometry-only: we cast from the bowl toward the terrain anchor, and every time we hit
-   * an obstacle we:
-   *   - record the intersection as a pivot
-   *   - advance the start point slightly along the edge normal (into air)
-   *   - repeat up to maxIterations or until the segment is unobstructed.
-   *
-   * The returned pivots are ordered from near-bowl to near-anchor, matching Tentacle expectations.
-   *
-   * @param {Vector2D} bowlPos - fishbowl position
-   * @param {Vector2D} baseAnchor - raw attach point on terrain
+   * @param {Vector2D} bowlPos
+   * @param {Vector2D} baseAnchor
    * @param {TerrainCollisionMesh} collisionMesh
    * @param {number} maxIterations
-   * @returns {{x:number,y:number}[]} pivots from near-bowl to near-anchor
+   * @returns {{pivots:{x:number,y:number}[], hits: Array}} debug info
    */
   static solvePath(bowlPos, baseAnchor, collisionMesh, maxIterations = 16) {
     if (!collisionMesh || !collisionMesh.edges || collisionMesh.edges.length === 0) {
-      return [];
+      return { pivots: [], hits: [] };
     }
 
-    // We already inflate terrain edges in the collision mesh, so treat the rope as
-    // a line segment here; thickness is handled by the inflated geometry.
     const EPS_ADVANCE = COLLISION.INFLATION_RADIUS * 0.75;
 
     const pivots = [];
+    const hits = [];
     let currentStart = bowlPos;
     const target = baseAnchor;
 
     for (let iter = 0; iter < maxIterations; iter++) {
-      // Cast from current rope start toward the anchor.
-      // Do NOT ignore non-attachable edges here – the rope should still wrap
-      // physically around them even if it can't stick to them as an anchor.
       const hit = collisionMesh.intersectSegment(currentStart, target, false);
       if (!hit || !hit.hit || !hit.point || !hit.edge) {
-        // Segment from currentStart to target is clear; no more wraps needed.
+        // clear
         break;
       }
 
       const pivotPoint = hit.point;
 
-      // If we're extremely close to the anchor, further wrapping won't help;
-      // bail out to avoid creating degenerate pivots.
+      // record hit for debug
+      hits.push({
+        iter,
+        t: hit.t,
+        point: { x: pivotPoint.x, y: pivotPoint.y },
+        edge: hit.edge
+      });
+
+      // avoid degenerate pivot very near anchor
       const dx = target.x - pivotPoint.x;
       const dy = target.y - pivotPoint.y;
       if (dx * dx + dy * dy < 1e-3) {
         break;
       }
 
-      // Record pivot in order from bowl outward toward the anchor.
       pivots.push({ x: pivotPoint.x, y: pivotPoint.y });
 
-      // Advance the start point slightly along the edge normal into free space.
-      // The edge normal points toward air by construction, so nudging along it
-      // tends to move us off the blocking corner.
       currentStart = pivotPoint.add(hit.edge.normal.multiply(EPS_ADVANCE));
 
-      // Safety: if we somehow didn't move meaningfully, bail to avoid infinite loops.
       const moveDx = currentStart.x - pivotPoint.x;
       const moveDy = currentStart.y - pivotPoint.y;
       if (moveDx * moveDx + moveDy * moveDy < 1e-6) {
@@ -67,6 +64,21 @@ export class RopeSolver {
       }
     }
 
-    return pivots;
+    // Verbose console logging when enabled and there were hits
+    if (DEBUG.ROPE_VERBOSE && hits.length > 0) {
+      try {
+        console.groupCollapsed('[RopeSolver] solvePath', `pivots=${pivots.length}`, bowlPos, baseAnchor);
+        for (let i = 0; i < hits.length; i++) {
+          const h = hits[i];
+          const mat = h.edge && h.edge.material ? h.edge.material : 'unknown';
+          console.log(`iter ${h.iter}: t=${h.t.toFixed(3)} point=(${h.point.x.toFixed(1)},${h.point.y.toFixed(1)}) material=${mat}`, h.edge);
+        }
+        console.groupEnd();
+      } catch (e) {
+        // swallow logging errors to avoid breaking runtime
+      }
+    }
+
+    return { pivots, hits };
   }
 }
