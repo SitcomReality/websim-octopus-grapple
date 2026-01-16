@@ -116,13 +116,23 @@ export class Game {
     if (this.tentacle.isActive && !this.tentacle.isAttached) {
       const stillFlying = this.tentacle.updateFlying(this.fishbowl.position, scaledDt);
       if (stillFlying) {
-        // Check for intersection anywhere along the growing segment, not just the tip
-        const collision = this.collisionDetector.checkTentacleSegment(this.fishbowl.position, this.tentacle.position);
-        if (collision.hit && collision.canAttach) {
-          this.tentacle.attach(collision.point, this.fishbowl.position, this.fishbowl.facingRight, collision.isSlippery);
-        } else if (collision.hit && !collision.canAttach) {
-          // Hit non-attachable terrain (like a No-Attach zone), retract immediately
-          this.tentacle.detach();
+        // Check for intersection anywhere along the growing segment, not just the tip,
+        // using the edge-based collision mesh instead of grid stepping.
+        const mesh = this.level.terrain && this.level.terrain.collisionMesh;
+        if (mesh) {
+          const hit = mesh.intersectSegment(this.fishbowl.position, this.tentacle.position);
+          if (hit && hit.hit && hit.edge) {
+            const material = hit.edge.material;
+            const canAttach = material === 'solid' || material === 'slippery';
+            const isSlippery = material === 'slippery';
+
+            if (canAttach) {
+              this.tentacle.attach(hit.point, this.fishbowl.position, this.fishbowl.facingRight, isSlippery);
+            } else {
+              // Hit non-attachable terrain (like a No-Attach zone), retract immediately
+              this.tentacle.detach();
+            }
+          }
         }
       }
     }
