@@ -12,7 +12,7 @@ import { GroundControl } from '../controls/GroundControl.js';
 import { AirControl } from '../controls/AirControl.js';
 import { TentacleControl } from '../controls/TentacleControl.js';
 import { Vector2D } from '../utils/Vector2D.js';
-import { CONTROLS, PHYSICS, TENTACLE, AIM } from '../utils/constants.js';
+import { CONTROLS, PHYSICS, TENTACLE, AIM, DEBUG } from '../utils/constants.js';
 
 export class Game {
   constructor(canvas) {
@@ -284,6 +284,16 @@ export class Game {
     this.renderer.renderTerrain(this.level.terrain, this.camera, false, this.level.terrainSDF);
     this.renderer.renderEntities(this.level, this.camera, this.activeKeyFragments);
     this.renderer.renderTentacle(this.tentacle, this.fishbowl, this.camera);
+
+    // Rope solver debug overlay (raw segment, pivots, nearby edges)
+    if (DEBUG.ROPE_SOLVER && this.level.terrain && this.level.terrain.collisionMesh) {
+      this.renderer.renderRopeDebug(
+        this.level.terrain.collisionMesh,
+        this.tentacle.lastSolveDebug,
+        this.camera
+      );
+    }
+
     this.renderer.renderFishbowl(this.fishbowl, this.camera);
     
     // Show reticle only in manual mode when not currently connected

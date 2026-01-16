@@ -110,3 +110,7 @@ export const BACKGROUND = {
   RAIN_MIN_LENGTH: 10,
   RAIN_MAX_LENGTH: 25,
 };
+
+export const DEBUG = {
+  ROPE_SOLVER: false, // Set true to visualize rope solver geometry
+};

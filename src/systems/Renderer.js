@@ -313,6 +313,101 @@ export class Renderer {
     this.ctx.restore();
   }
 
+  /**
+   * Rope solver debug overlay.
+   * Draws:
+   *  - Raw segment from bowl -> base anchor (thin yellow).
+   *  - Final polyline bowl -> pivots -> anchor (bold cyan).
+   *  - Pivots as numbered circles.
+   *  - Collision edges inside the rope AABB as faint lines.
+   */
+  renderRopeDebug(collisionMesh, debugState, camera) {
+    if (!collisionMesh || !debugState) return;
+    const { bowlPos, anchor, pivots } = debugState;
+    if (!bowlPos || !anchor) return;
+
+    this.ctx.save();
+    if (camera) {
+      this.ctx.translate(-camera.position.x, -camera.position.y);
+    }
+
+    const allPoints = [bowlPos, ...pivots, anchor];
+
+    // Draw AABB edges used for candidate edge selection
+    let minX = allPoints[0].x;
+    let maxX = allPoints[0].x;
+    let minY = allPoints[0].y;
+    let maxY = allPoints[0].y;
+    for (let i = 1; i < allPoints.length; i++) {
+      const p = allPoints[i];
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    const padding = 10;
+    minX -= padding;
+    maxX += padding;
+    minY -= padding;
+    maxY += padding;
+
+    const candidateEdges = collisionMesh.getEdgesInAABB(minX, minY, maxX, maxY);
+
+    // Faint mesh edges near the rope
+    this.ctx.lineWidth = 1;
+    this.ctx.strokeStyle = 'rgba(120, 120, 255, 0.2)';
+    candidateEdges.forEach(edge => {
+      this.ctx.beginPath();
+      this.ctx.moveTo(edge.p1.x, edge.p1.y);
+      this.ctx.lineTo(edge.p2.x, edge.p2.y);
+      this.ctx.stroke();
+    });
+
+    // Raw solver segment bowl -> anchor
+    this.ctx.strokeStyle = 'rgba(255, 255, 0, 0.8)';
+    this.ctx.lineWidth = 1.5;
+    this.ctx.setLineDash([4, 4]);
+    this.ctx.beginPath();
+    this.ctx.moveTo(bowlPos.x, bowlPos.y);
+    this.ctx.lineTo(anchor.x, anchor.y);
+    this.ctx.stroke();
+    this.ctx.setLineDash([]);
+
+    // Final rope polyline using pivots
+    this.ctx.strokeStyle = 'rgba(0, 255, 255, 0.9)';
+    this.ctx.lineWidth = 3;
+    this.ctx.beginPath();
+    this.ctx.moveTo(bowlPos.x, bowlPos.y);
+    for (let i = 0; i < pivots.length; i++) {
+      const p = pivots[i];
+      this.ctx.lineTo(p.x, p.y);
+    }
+    this.ctx.lineTo(anchor.x, anchor.y);
+    this.ctx.stroke();
+
+    // Pivots as numbered circles
+    this.ctx.fillStyle = 'rgba(0, 255, 255, 0.8)';
+    this.ctx.strokeStyle = '#002020';
+    this.ctx.lineWidth = 1;
+    this.ctx.font = '10px monospace';
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'middle';
+
+    for (let i = 0; i < pivots.length; i++) {
+      const p = pivots[i];
+      this.ctx.beginPath();
+      this.ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.ctx.stroke();
+      this.ctx.fillStyle = '#001010';
+      this.ctx.fillText(String(i + 1), p.x, p.y);
+      this.ctx.fillStyle = 'rgba(0, 255, 255, 0.8)';
+    }
+
+    this.ctx.restore();
+  }
+
   renderReticle(fishbowl, localAngle, camera) {
     const distance = CONTROLS.RETICLE_DISTANCE;
     const worldAngle = fishbowl.facingRight ? localAngle : Math.PI - localAngle;

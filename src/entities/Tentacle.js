@@ -19,6 +19,9 @@ export class Tentacle {
     this.targetLength = 0;
     this.launchAngle = 0;
     this.position = new Vector2D(0, 0); // For rendering during flight
+
+    // Debug: last rope solver input/output for visualization
+    this.lastSolveDebug = null;
   }
 
   launch(from, angle, maxLength) {
@@ -95,6 +98,13 @@ export class Tentacle {
     const pivots = RopeSolver.solvePath(fishbowlPos, this.anchorPoint, collisionMesh);
     // RopeSolver returns plain objects with x/y; convert to Vector2D for consistency
     this.wrapPoints = pivots.map(p => new Vector2D(p.x, p.y));
+
+    // Store debug info for renderer to visualize the solver state
+    this.lastSolveDebug = {
+      bowlPos: fishbowlPos.clone(),
+      anchor: this.anchorPoint.clone(),
+      pivots: pivots.map(p => ({ x: p.x, y: p.y }))
+    };
   }
 
   contractTentacle(dt) {
