@@ -252,28 +252,41 @@ export class Renderer {
       this.ctx.translate(-camera.position.x, -camera.position.y);
     }
 
-    this.ctx.strokeStyle = RENDERING.TENTACLE_COLOR;
-    this.ctx.lineWidth = 3;
-
-    // Draw the tentacle path:
-    //   fishbowl -> wrap points (in order) -> final anchor (anchorPoint)
-    this.ctx.beginPath();
-    this.ctx.moveTo(fishbowl.position.x, fishbowl.position.y);
+    // Build the tentacle polyline once
+    const points = [];
+    points.push({ x: fishbowl.position.x, y: fishbowl.position.y });
 
     if (tentacle.isAttached && tentacle.anchorPoint) {
-      // wrapPoints are stored [nearest_to_bowl, ..., nearest_to_anchor]
       if (tentacle.wrapPoints && tentacle.wrapPoints.length > 0) {
         for (let i = 0; i < tentacle.wrapPoints.length; i++) {
           const wp = tentacle.wrapPoints[i];
-          this.ctx.lineTo(wp.x, wp.y);
+          points.push({ x: wp.x, y: wp.y });
         }
       }
-      this.ctx.lineTo(tentacle.anchorPoint.x, tentacle.anchorPoint.y);
+      points.push({ x: tentacle.anchorPoint.x, y: tentacle.anchorPoint.y });
     } else {
       // Flying: just a straight segment from bowl to tip
-      this.ctx.lineTo(tentacle.position.x, tentacle.position.y);
+      points.push({ x: tentacle.position.x, y: tentacle.position.y });
     }
-    this.ctx.stroke();
+
+    const drawPath = (color, width) => {
+      if (points.length < 2) return;
+      this.ctx.beginPath();
+      this.ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) {
+        this.ctx.lineTo(points[i].x, points[i].y);
+      }
+      this.ctx.strokeStyle = color;
+      this.ctx.lineWidth = width;
+      this.ctx.lineJoin = 'round';
+      this.ctx.lineCap = 'round';
+      this.ctx.stroke();
+    };
+
+    // Outer dark outline for thickness
+    drawPath(RENDERING.TENTACLE_OUTLINE_COLOR, RENDERING.TENTACLE_WIDTH + 2);
+    // Inner colored rope
+    drawPath(RENDERING.TENTACLE_COLOR, RENDERING.TENTACLE_WIDTH);
 
     // If attached, draw the final attachment marker and (subtly) the wrap points
     if (tentacle.isAttached && tentacle.anchorPoint) {

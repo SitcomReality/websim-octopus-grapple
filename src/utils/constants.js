@@ -78,6 +78,9 @@ export const RENDERING = {
   FINISH_COLOR: '#f44',
   FINISH_INACTIVE_COLOR: '#333',
   KEY_FRAGMENT_COLOR: '#ffd700',
+  // Rope rendering polish
+  TENTACLE_WIDTH: 5,
+  TENTACLE_OUTLINE_COLOR: '#1b1020',
 };
 
 export const COLLISION = {
