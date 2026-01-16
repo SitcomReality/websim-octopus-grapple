@@ -83,6 +83,8 @@ export const RENDERING = {
 export const COLLISION = {
   TERRAIN_CELL_SIZE: 40,
   BOUNCE_DAMPING: 0.6,
+  // Small outward offset applied to terrain collision edges to approximate rope/bowl thickness
+  INFLATION_RADIUS: 6,
 };
 
 export const TERRAIN_TYPES = {

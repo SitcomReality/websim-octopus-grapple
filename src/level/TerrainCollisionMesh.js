@@ -1,6 +1,6 @@
 import { TerrainEdge } from './TerrainEdge.js';
 import { Vector2D } from '../utils/Vector2D.js';
-import { TERRAIN_TYPES } from '../utils/constants.js';
+import { TERRAIN_TYPES, COLLISION } from '../utils/constants.js';
 
 export class TerrainCollisionMesh {
   constructor(edges = []) {
@@ -10,8 +10,10 @@ export class TerrainCollisionMesh {
   /**
    * Optimized edge generation from Grid using a neighbor-check approach.
    * This is the Phase 1 path.
+   * Edges are optionally inflated along their normal by a small radius so both
+   * rope and bowl effectively have thickness.
    */
-  static fromTerrain(terrain) {
+  static fromTerrain(terrain, inflateRadius = COLLISION.INFLATION_RADIUS) {
     const edges = [];
     const neighbors = [
       { x: 0, y: -1, vertIndex: 0 }, // top: between v0 and v1
@@ -71,7 +73,12 @@ export class TerrainCollisionMesh {
             normal = normal.multiply(-1);
           }
 
-          edges.push(new TerrainEdge(p1.clone(), p2.clone(), normal, material));
+          // Inflate edge outward along its normal to approximate a shared collision radius
+          const offset = normal.multiply(inflateRadius);
+          const ip1 = p1.add(offset);
+          const ip2 = p2.add(offset);
+
+          edges.push(new TerrainEdge(ip1.clone(), ip2.clone(), normal, material));
         }
       }
     }
@@ -81,8 +88,9 @@ export class TerrainCollisionMesh {
   /**
    * Alternative: Build collision mesh from an SDFField using Marching Squares.
    * This is the Phase 2 path.
+   * Edges are also inflated along their normal for thickness.
    */
-  static fromSDF(sdf) {
+  static fromSDF(sdf, inflateRadius = COLLISION.INFLATION_RADIUS) {
     const edges = [];
     const res = sdf.resolution;
 
@@ -119,7 +127,10 @@ export class TerrainCollisionMesh {
         // Map cases to edge segments
         const addEdge = (a, b) => {
           const normal = sdf.getNormal((a.x + b.x) * 0.5, (a.y + b.y) * 0.5).multiply(-1);
-          edges.push(new TerrainEdge(a, b, normal, material));
+          const offset = normal.multiply(inflateRadius);
+          const ip1 = a.add(offset);
+          const ip2 = b.add(offset);
+          edges.push(new TerrainEdge(ip1, ip2, normal, material));
         };
 
         switch (mask) {

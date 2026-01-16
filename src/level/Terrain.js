@@ -74,6 +74,8 @@ export class Terrain {
   }
 
   rebuildCollisionMesh() {
+    // Build collision mesh from the current terrain grid, applying a small
+    // inflation radius inside TerrainCollisionMesh to give edges thickness.
     this.collisionMesh = TerrainCollisionMesh.fromTerrain(this);
   }
 
