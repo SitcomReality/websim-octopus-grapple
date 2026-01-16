@@ -1,6 +1,7 @@
 import { COLLISION, TERRAIN_TYPES } from '../utils/constants.js';
 import { Vector2D } from '../utils/Vector2D.js';
 import { SeededRandom } from '../utils/SeededRandom.js';
+import { TerrainCollisionMesh } from './TerrainCollisionMesh.js';
 
 export class Terrain {
   constructor(width, height, useOrganic = false) {
@@ -12,6 +13,7 @@ export class Terrain {
     this.cells = [];
     this.useOrganic = useOrganic;
     this.vertices = [];
+    this.collisionMesh = null;
     
     // Initialize empty grid
     for (let y = 0; y < this.rows; y++) {
@@ -22,6 +24,7 @@ export class Terrain {
     }
 
     this.regenerateVertices();
+    this.rebuildCollisionMesh();
   }
 
   resize(newWidth) {
@@ -43,6 +46,7 @@ export class Terrain {
     }
     
     this.regenerateVertices();
+    this.rebuildCollisionMesh();
   }
 
   regenerateVertices() {
@@ -68,9 +72,14 @@ export class Terrain {
     }
   }
 
+  rebuildCollisionMesh() {
+    this.collisionMesh = TerrainCollisionMesh.fromTerrain(this);
+  }
+
   setCell(x, y, terrainType) {
     if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
       this.cells[y][x] = terrainType;
+      this.rebuildCollisionMesh();
     }
   }
 
@@ -194,6 +203,7 @@ export class Terrain {
         this.setCell(x, y, terrainType);
       }
     }
+    this.rebuildCollisionMesh();
   }
 
   toJSON() {
@@ -210,6 +220,7 @@ export class Terrain {
     const terrain = new Terrain(width, height, data.useOrganic || false);
     terrain.cells = data.cells;
     // Vertices generated in constructor
+    terrain.rebuildCollisionMesh();
     return terrain;
   }
 }

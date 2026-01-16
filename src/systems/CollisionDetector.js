@@ -138,6 +138,26 @@ export class CollisionDetector {
   }
 
   checkTentacleSegment(p1, p2) {
+    // Prefer edge-based mesh if available
+    if (this.terrain && this.terrain.collisionMesh && this.terrain.collisionMesh.edges.length > 0) {
+      const hit = this.terrain.collisionMesh.intersectSegment(p1, p2);
+      if (hit && hit.hit) {
+        const edge = hit.edge;
+        const material = edge.material;
+        const canAttach = material === 'solid' || material === 'slippery';
+        const isSlippery = material === 'slippery';
+
+        return {
+          hit: true,
+          canAttach,
+          isSlippery,
+          point: hit.point
+        };
+      }
+      return { hit: false };
+    }
+
+    // Fallback to legacy grid-stepping logic
     const dist = p1.distance(p2);
     if (dist < 1) return { hit: false };
 
