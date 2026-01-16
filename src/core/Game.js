@@ -131,8 +131,8 @@ export class Game {
     if (this.tentacle.isAttached) {
       TentacleControl.apply(this.fishbowl, this.tentacle, this.input, scaledDt);
       
-      // After physics, update terrain wrapping/unwrapping along the rope
-      this.tentacle.updateWrapping(this.level.terrain, this.fishbowl.position);
+      // After physics, update terrain wrapping/unwrapping along the rope using collision mesh
+      this.tentacle.updateWrapping(this.level.terrain.collisionMesh, this.fishbowl.position);
 
       // Handle disconnect
       const doJumpDisconnect = jumpPressed && !this.prevJumpPressed;
