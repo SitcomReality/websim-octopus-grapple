@@ -243,15 +243,15 @@ export class LevelEditor {
 
   updateSDF() {
     if (this.renderer.terrainRenderMode === 'sdf') {
-      this.terrainSDF = this.level.terrain.toSDFField();
+      this.level.buildSDF();
     } else {
-      this.terrainSDF = null;
+      this.level.terrainSDF = null;
     }
   }
 
   render() {
     this.renderer.clear();
-    this.renderer.renderTerrain(this.level.terrain, this.camera, true, this.terrainSDF);
+    this.renderer.renderTerrain(this.level.terrain, this.camera, true, this.level.terrainSDF);
     this.renderer.renderEntities(this.level, this.camera);
   }
 }

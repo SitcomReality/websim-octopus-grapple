@@ -39,6 +39,7 @@ function loadCustomLevel(levelData) {
   const level = Level.fromJSON(levelData);
   game = new Game(canvas);
   game.level = level;
+  game.level.buildSDF();
   game.fishbowl.position = level.startPosition.clone();
   game.collisionDetector.terrain = level.terrain;
   

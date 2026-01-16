@@ -22,7 +22,7 @@ export class Game {
     this.timeController = new TimeController();
     
     this.level = Level.createTestLevel();
-    this.terrainSDF = this.level.terrain.toSDFField();
+    this.level.buildSDF();
     this.collisionDetector = new CollisionDetector(this.level.terrain);
     
     // Setup Camera
@@ -235,7 +235,7 @@ export class Game {
     this.backgroundSystem.render(this.camera);
     
     this.renderer.clear();
-    this.renderer.renderTerrain(this.level.terrain, this.camera, false, this.terrainSDF);
+    this.renderer.renderTerrain(this.level.terrain, this.camera, false, this.level.terrainSDF);
     this.renderer.renderEntities(this.level, this.camera, this.activeKeyFragments);
     this.renderer.renderTentacle(this.tentacle, this.fishbowl, this.camera);
     this.renderer.renderFishbowl(this.fishbowl, this.camera);

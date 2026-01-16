@@ -16,6 +16,9 @@ export class Level {
       top: 0,
       bottom: height
     };
+    // Optional SDF representation of terrain for visuals/mesh
+    this.terrainSDF = null;
+    this.buildSDF();
   }
 
   static createTestLevel() {
@@ -75,6 +78,11 @@ export class Level {
     return position.y > this.bounds.bottom;
   }
 
+  buildSDF() {
+    // Rebuild the terrain SDF from the current terrain grid
+    this.terrainSDF = this.terrain.toSDFField();
+  }
+
   toJSON() {
     return {
       width: this.width,
@@ -94,6 +102,7 @@ export class Level {
     level.startPosition = new Vector2D(data.startPosition.x, data.startPosition.y);
     level.finishPosition = new Vector2D(data.finishPosition.x, data.finishPosition.y);
     level.keyFragments = (data.keyFragments || []).map(f => new Vector2D(f.x, f.y));
+    level.buildSDF();
     return level;
   }
 }
