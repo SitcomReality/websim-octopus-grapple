@@ -180,8 +180,16 @@ export class TerrainCollisionMesh {
     const ex = end.x;
     const ey = end.y;
 
-    for (let i = 0; i < this.edges.length; i++) {
-      const edge = this.edges[i];
+    // Simple AABB prefilter to avoid testing every edge in the mesh
+    const minX = Math.min(sx, ex);
+    const maxX = Math.max(sx, ex);
+    const minY = Math.min(sy, ey);
+    const maxY = Math.max(sy, ey);
+
+    const candidateEdges = this.getEdgesInAABB(minX, minY, maxX, maxY);
+
+    for (let i = 0; i < candidateEdges.length; i++) {
+      const edge = candidateEdges[i];
 
       // Rope attach / pathfinding ignores non-attachable edges
       if (edge.material === 'non_attachable') continue;
