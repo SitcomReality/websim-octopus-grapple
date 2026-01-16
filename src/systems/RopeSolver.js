@@ -35,7 +35,8 @@ export class RopeSolver {
     for (let iter = 0; iter < maxIterations; iter++) {
       // Use capsule intersection so the rope is treated as having thickness;
       // this prevents it from being pulled deep into terrain before a hit is registered.
-      const hit = collisionMesh.intersectCapsule(currentStart, target, ropeRadius);
+      // We do NOT ignore non-attachable edges here because the rope should wrap around them physically.
+      const hit = collisionMesh.intersectCapsule(currentStart, target, ropeRadius, false);
       if (!hit || !hit.hit || !hit.point || !hit.edge) {
         // Segment from currentStart to target is clear; no more wraps needed.
         break;
@@ -53,9 +54,9 @@ export class RopeSolver {
       // Record pivot in order from anchor outward toward the bowl.
       anchorToBowlPivots.push({ x: pivotPoint.x, y: pivotPoint.y });
 
-      // Advance the start point slightly along the edge normal into free space
-      // so the next cast starts just "around" this obstacle instead of re-hitting it.
-      currentStart = pivotPoint.add(hit.edge.normal.multiply(EPS_ADVANCE));
+      // Advance the start point slightly along the edge normal into free space.
+      // We use a slightly more aggressive advance to ensure we clear the corner.
+      currentStart = pivotPoint.add(hit.edge.normal.multiply(EPS_ADVANCE * 1.2));
 
       // Safety: if we somehow didn't move meaningfully, bail to avoid infinite loops.
       const moveDx = currentStart.x - pivotPoint.x;

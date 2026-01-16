@@ -141,9 +141,6 @@ export class Game {
     // Apply controls based on state
     if (this.tentacle.isAttached) {
       TentacleControl.apply(this.fishbowl, this.tentacle, this.input, scaledDt);
-      
-      // After physics, update terrain wrapping/unwrapping along the rope using collision mesh
-      this.tentacle.updateWrapping(this.level.terrain.collisionMesh, this.fishbowl.position);
 
       // Handle disconnect
       const doJumpDisconnect = jumpPressed && !this.prevJumpPressed;
@@ -193,6 +190,13 @@ export class Game {
       this.physics.applyGravity(this.fishbowl, scaledDt);
       this.physics.applyFriction(this.fishbowl, PHYSICS.AIR_FRICTION);
       this.fishbowl.angularVelocity *= 0.98;
+    }
+
+    // --- WRAPPING UPDATE (PRE-PHYSICS) ---
+    // Update terrain wrapping/unwrapping along the rope BEFORE forces are applied.
+    // This makes the rope much more responsive and stable.
+    if (this.tentacle.isAttached) {
+      this.tentacle.updateWrapping(this.level.terrain.collisionMesh, this.fishbowl.position);
     }
 
     // Update physics
