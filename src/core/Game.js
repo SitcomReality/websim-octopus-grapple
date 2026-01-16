@@ -165,8 +165,10 @@ export class Game {
           const limit = AIM.SWING_RELEASE_CLAMP;
           const clampedDiff = Math.max(-limit, Math.min(limit, diff));
           
-          // Store the trajectory as a WORLD angle for the next automatic launch
-          this.autoLaunchAngle = UP - clampedDiff;
+          // Store the trajectory as a WORLD angle for the next automatic launch,
+          // then bias it slightly away from nearby walls using the collision mesh.
+          const rawAutoAngle = UP - clampedDiff;
+          this.autoLaunchAngle = this.biasAutoLaunchAngle(rawAutoAngle);
           
           // Record horizontal movement sign at the moment of release so we can detect
           // mid-air reversals and mirror the stored auto angle if needed.
@@ -229,6 +231,46 @@ export class Game {
     this.prevJumpPressed = jumpPressed;
     // Track tentacle attach state for transition detection
     this.prevTentacleAttached = this.tentacle.isAttached;
+  }
+
+  /**
+   * Slightly biases the automatic launch angle away from nearby walls.
+   * We probe two nearby angles (±delta) and pick the one with the longest
+   * unobstructed segment, falling back to the original when both are clear.
+   */
+  biasAutoLaunchAngle(angle) {
+    const mesh = this.level && this.level.terrain && this.level.terrain.collisionMesh;
+    if (!mesh || !mesh.edges || mesh.edges.length === 0) return angle;
+
+    const origin = this.fishbowl.position;
+    const probeLength = this.fishbowl.radius * 4;
+    const delta = 10 * Math.PI / 180; // 10 degrees
+
+    const castDistance = (ang) => {
+      const dirX = Math.cos(ang);
+      const dirY = Math.sin(ang);
+      const target = new Vector2D(
+        origin.x + dirX * probeLength,
+        origin.y + dirY * probeLength
+      );
+      const hit = mesh.intersectSegment(origin, target);
+      if (!hit || !hit.hit || typeof hit.t !== 'number') {
+        return probeLength;
+      }
+      return hit.t * probeLength;
+    };
+
+    const distPlus = castDistance(angle + delta);
+    const distMinus = castDistance(angle - delta);
+    const distCenter = castDistance(angle);
+
+    // If center path is already as free as the alternatives, keep it
+    const bestNeighbor = distPlus > distMinus ? { dist: distPlus, ang: angle + delta } : { dist: distMinus, ang: angle - delta };
+    if (distCenter >= bestNeighbor.dist * 0.9) {
+      return angle;
+    }
+
+    return bestNeighbor.ang;
   }
 
   render() {
