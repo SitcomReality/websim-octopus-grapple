@@ -22,6 +22,9 @@ export class Tentacle {
 
     // Debug: last rope solver input/output for visualization
     this.lastSolveDebug = null;
+
+    // Debug: last spring calculation from TentacleControl
+    this.lastSpringDebug = null;
   }
 
   launch(from, angle, maxLength) {

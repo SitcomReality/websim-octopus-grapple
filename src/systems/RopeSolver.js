@@ -1,4 +1,4 @@
-import { COLLISION } from '../utils/constants.js';
+import { COLLISION, DEBUG } from '../utils/constants.js';
 
 export class RopeSolver {
   /**

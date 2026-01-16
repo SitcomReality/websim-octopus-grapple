@@ -48,6 +48,13 @@ export class Game {
     
     this.prevFirePressed = false;
     this.prevJumpPressed = false;
+
+    // Debug toggles
+    this.debugFreezeRope = false;
+    this.debugTimeScaleIndex = 0;
+    this.debugTimeScales = [1, 0.25, 0.05];
+    this.prevDebugF1 = false;
+    this.prevDebugF2 = false;
   }
 
   update(dt) {

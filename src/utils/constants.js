@@ -112,5 +112,8 @@ export const BACKGROUND = {
 };
 
 export const DEBUG = {
-  ROPE_SOLVER: true, // Set true to visualize rope solver geometry
+  ROPE_SOLVER: true,          // Visualize rope solver geometry (rope path + nearby edges)
+  ROPE_VERBOSE: false,        // Console-log detailed rope solver iterations when pivots change
+  ROPE_COMPARE_CAPSULE: false,// Compare intersectSegment vs intersectCapsule inside solver
+  DRAW_FORCES: false,         // Draw spring force, velocity, and surface normal vectors
 };

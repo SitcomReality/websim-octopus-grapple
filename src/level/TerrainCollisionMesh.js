@@ -162,6 +162,54 @@ export class TerrainCollisionMesh {
   }
 
   /**
+   * Find the closest edge to a point within a search radius.
+   * Returns: { edge, closestPoint, distance } or null.
+   */
+  getClosestEdge(point, searchRadius = 80) {
+    const { x, y } = point;
+    const minX = x - searchRadius;
+    const maxX = x + searchRadius;
+    const minY = y - searchRadius;
+    const maxY = y + searchRadius;
+
+    const candidateEdges = this.getEdgesInAABB(minX, minY, maxX, maxY);
+    let best = null;
+    let bestDistSq = Infinity;
+
+    for (let i = 0; i < candidateEdges.length; i++) {
+      const edge = candidateEdges[i];
+      const p1 = edge.p1;
+      const p2 = edge.p2;
+      const vx = p2.x - p1.x;
+      const vy = p2.y - p1.y;
+      const lenSq = vx * vx + vy * vy;
+      if (lenSq === 0) continue;
+
+      let t =
+        ((x - p1.x) * vx + (y - p1.y) * vy) /
+        lenSq;
+      t = Math.max(0, Math.min(1, t));
+
+      const cx = p1.x + t * vx;
+      const cy = p1.y + t * vy;
+      const dx = x - cx;
+      const dy = y - cy;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq;
+        best = {
+          edge,
+          closestPoint: { x: cx, y: cy },
+          distance: Math.sqrt(distSq)
+        };
+      }
+    }
+
+    return best;
+  }
+
+  /**
    * Intersect a segment with all edges and return closest hit from start.
    * Returns: { hit, point?, edge?, t? }
    */
