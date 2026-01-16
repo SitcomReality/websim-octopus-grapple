@@ -14,55 +14,21 @@ export class RopeSolver {
     }
 
     const pivots = [];
-    let currentStart = start;
     let currentTarget = baseAnchor;
 
-    const EPSILON = 1e-4;
-
     for (let iter = 0; iter < maxIterations; iter++) {
-      let bestT = Infinity;
-      let bestPoint = null;
-      let bestEdge = null;
-
-      const sx = currentStart.x;
-      const sy = currentStart.y;
-      const ex = currentTarget.x;
-      const ey = currentTarget.y;
-
-      for (let i = 0; i < collisionMesh.edges.length; i++) {
-        const edge = collisionMesh.edges[i];
-
-        // Ignore non-attachable edges for rope pathfinding
-        if (edge.material === 'non_attachable') continue;
-
-        const res = collisionMesh.constructor._segmentIntersection(
-          sx,
-          sy,
-          ex,
-          ey,
-          edge.p1.x,
-          edge.p1.y,
-          edge.p2.x,
-          edge.p2.y
-        );
-        if (!res) continue;
-
-        const t = res.t;
-        if (t > EPSILON && t < bestT && t <= 1.0) {
-          bestT = t;
-          bestPoint = { x: res.x, y: res.y };
-          bestEdge = edge;
-        }
-      }
-
-      if (!bestEdge || !bestPoint) {
-        // Path is clear
+      // Always cast from the bowl toward the current target
+      const hit = collisionMesh.intersectSegment(start, currentTarget);
+      if (!hit || !hit.hit || !hit.point) {
+        // Path is clear between start and current target
         break;
       }
 
-      pivots.push(bestPoint);
-      // New target is the newly found pivot; we now look for earlier occluders
-      currentTarget = { x: bestPoint.x, y: bestPoint.y };
+      // Record pivot in order from bowl outward
+      pivots.push({ x: hit.point.x, y: hit.point.y });
+
+      // Next iteration, clip toward the newly found pivot to find earlier occluders
+      currentTarget = hit.point;
     }
 
     return pivots;

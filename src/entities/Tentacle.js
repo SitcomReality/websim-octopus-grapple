@@ -80,6 +80,7 @@ export class Tentacle {
   getEffectiveAttachPoint() {
     if (!this.anchorPoint) return null;
     if (this.wrapPoints.length > 0) {
+      // wrapPoints are ordered from near-bowl to near-anchor
       return this.wrapPoints[this.wrapPoints.length - 1];
     }
     return this.anchorPoint;

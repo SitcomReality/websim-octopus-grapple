@@ -152,6 +152,7 @@ export class TerrainCollisionMesh {
 
   /**
    * Intersect a segment with all edges and return closest hit from start.
+   * For rope/attach logic, NON_ATTACHABLE edges are ignored here.
    * Returns: { hit, point?, edge?, t? }
    */
   intersectSegment(start, end) {
@@ -170,6 +171,10 @@ export class TerrainCollisionMesh {
 
     for (let i = 0; i < this.edges.length; i++) {
       const edge = this.edges[i];
+
+      // Rope attach / pathfinding ignores non-attachable edges
+      if (edge.material === 'non_attachable') continue;
+
       const result = TerrainCollisionMesh._segmentIntersection(
         sx, sy, ex, ey,
         edge.p1.x, edge.p1.y, edge.p2.x, edge.p2.y
