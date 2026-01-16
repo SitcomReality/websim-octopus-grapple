@@ -2,6 +2,7 @@ import { COLLISION, TERRAIN_TYPES } from '../utils/constants.js';
 import { Vector2D } from '../utils/Vector2D.js';
 import { SeededRandom } from '../utils/SeededRandom.js';
 import { TerrainCollisionMesh } from './TerrainCollisionMesh.js';
+import { SDFGenerator } from '../terrain/SDFGenerator.js';
 
 export class Terrain {
   constructor(width, height, useOrganic = false) {
@@ -74,6 +75,10 @@ export class Terrain {
 
   rebuildCollisionMesh() {
     this.collisionMesh = TerrainCollisionMesh.fromTerrain(this);
+  }
+
+  toSDFField(resolution = 10) {
+    return SDFGenerator.fromTerrainGrid(this, resolution);
   }
 
   setCell(x, y, terrainType) {

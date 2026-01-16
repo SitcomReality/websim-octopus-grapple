@@ -7,6 +7,10 @@ export class TerrainCollisionMesh {
     this.edges = edges;
   }
 
+  /**
+   * Optimized edge generation from Grid using a neighbor-check approach.
+   * This is the Phase 1 path.
+   */
   static fromTerrain(terrain) {
     const edges = [];
     const neighbors = [
@@ -40,40 +44,30 @@ export class TerrainCollisionMesh {
           const nx = x + nb.x;
           const ny = y + nb.y;
 
-          // Only generate edge where neighbor is air
           if (terrain.getCell(nx, ny) !== TERRAIN_TYPES.AIR) continue;
 
           let p1, p2;
           if (nb.vertIndex === 0) {
-            p1 = quad[0];
-            p2 = quad[1];
+            p1 = quad[0]; p2 = quad[1];
           } else if (nb.vertIndex === 1) {
-            p1 = quad[1];
-            p2 = quad[2];
+            p1 = quad[1]; p2 = quad[2];
           } else if (nb.vertIndex === 2) {
-            p1 = quad[2];
-            p2 = quad[3];
+            p1 = quad[2]; p2 = quad[3];
           } else {
-            p1 = quad[3];
-            p2 = quad[0];
+            p1 = quad[3]; p2 = quad[0];
           }
 
           const dir = p2.subtract(p1);
           if (dir.magnitude() === 0) continue;
 
-          // Initial normal from solid to air guess
           let normal = new Vector2D(-dir.y, dir.x).normalize();
-
-          // Ensure normal points toward air by sampling slightly along the normal
           const mid = new Vector2D((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5);
           const sampleDist = 2;
           const airSample = mid.add(normal.multiply(sampleDist));
           const solidSample = mid.add(normal.multiply(-sampleDist));
 
-          const isAirAhead = terrain.getCellAtPosition(airSample.x, airSample.y) === TERRAIN_TYPES.AIR;
-          const isAirBehind = terrain.getCellAtPosition(solidSample.x, solidSample.y) === TERRAIN_TYPES.AIR;
-
-          if (!isAirAhead && isAirBehind) {
+          if (terrain.getCellAtPosition(airSample.x, airSample.y) !== TERRAIN_TYPES.AIR && 
+              terrain.getCellAtPosition(solidSample.x, solidSample.y) === TERRAIN_TYPES.AIR) {
             normal = normal.multiply(-1);
           }
 
@@ -81,7 +75,65 @@ export class TerrainCollisionMesh {
         }
       }
     }
+    return new TerrainCollisionMesh(edges);
+  }
 
+  /**
+   * Alternative: Build collision mesh from an SDFField using Marching Squares.
+   * This is the Phase 2 path.
+   */
+  static fromSDF(sdf) {
+    const edges = [];
+    const res = sdf.resolution;
+
+    const getVal = (i, j) => sdf.get(i, j);
+    const getMaterial = (i, j) => {
+      const type = sdf.getMaterial(i, j);
+      switch(type) {
+        case TERRAIN_TYPES.SLIPPERY: return 'slippery';
+        case TERRAIN_TYPES.NON_ATTACHABLE: return 'non_attachable';
+        default: return 'solid';
+      }
+    };
+
+    for (let j = 0; j < sdf.rows - 1; j++) {
+      for (let i = 0; i < sdf.cols - 1; i++) {
+        // Sample 4 corners (0: air, negative: solid)
+        // We invert for marching squares: > 0 means solid
+        const v0 = getVal(i, j) <= 0 ? 1 : 0;
+        const v1 = getVal(i + 1, j) <= 0 ? 1 : 0;
+        const v2 = getVal(i + 1, j + 1) <= 0 ? 1 : 0;
+        const v3 = getVal(i, j + 1) <= 0 ? 1 : 0;
+
+        const mask = v0 | (v1 << 1) | (v2 << 2) | (v3 << 3);
+        if (mask === 0 || mask === 15) continue;
+
+        // Simplified Marching Squares: midpoints of edges
+        const p0 = new Vector2D(i * res + res * 0.5, j * res);
+        const p1 = new Vector2D((i + 1) * res, j * res + res * 0.5);
+        const p2 = new Vector2D(i * res + res * 0.5, (j + 1) * res);
+        const p3 = new Vector2D(i * res, j * res + res * 0.5);
+
+        const material = getMaterial(i, j);
+
+        // Map cases to edge segments
+        const addEdge = (a, b) => {
+          const normal = sdf.getNormal((a.x + b.x) * 0.5, (a.y + b.y) * 0.5).multiply(-1);
+          edges.push(new TerrainEdge(a, b, normal, material));
+        };
+
+        switch (mask) {
+          case 1: case 14: addEdge(p3, p0); break;
+          case 2: case 13: addEdge(p0, p1); break;
+          case 3: case 12: addEdge(p3, p1); break;
+          case 4: case 11: addEdge(p1, p2); break;
+          case 5: addEdge(p3, p0); addEdge(p1, p2); break; // saddle
+          case 6: case 9:  addEdge(p0, p2); break;
+          case 7: case 8:  addEdge(p3, p2); break;
+          case 10: addEdge(p0, p1); addEdge(p2, p3); break; // saddle
+        }
+      }
+    }
     return new TerrainCollisionMesh(edges);
   }
 

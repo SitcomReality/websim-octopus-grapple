@@ -44,9 +44,13 @@ export class LevelEditor {
           <button id="tool-non-attachable" data-type="${TERRAIN_TYPES.NON_ATTACHABLE}">No Attach</button>
         </div>
         <div class="tool-group">
-          <label>
+          <label title="Affects vertex jitter">
             <input type="checkbox" id="organic-toggle" ${this.level.terrain.useOrganic ? 'checked' : ''}>
-            Organic Terrain
+            Organic (Mesh)
+          </label>
+          <label title="Toggle SDF Visual Mode">
+            <input type="checkbox" id="sdf-toggle">
+            SDF Visuals
           </label>
         </div>
         <div class="tool-group">
@@ -83,6 +87,13 @@ export class LevelEditor {
     document.getElementById('organic-toggle').addEventListener('change', (e) => {
       this.level.terrain.useOrganic = e.target.checked;
       this.level.terrain.regenerateVertices();
+      this.level.terrain.rebuildCollisionMesh();
+      this.updateSDF();
+    });
+
+    document.getElementById('sdf-toggle').addEventListener('change', (e) => {
+      this.renderer.terrainRenderMode = e.target.checked ? 'sdf' : 'grid';
+      this.updateSDF();
     });
 
     document.getElementById('width-inc').addEventListener('click', () => this.changeWidth(COLLISION.TERRAIN_CELL_SIZE * 10));
@@ -107,6 +118,7 @@ export class LevelEditor {
     this.level.width = newWidth;
     this.level.bounds.right = newWidth;
     this.level.terrain.resize(newWidth);
+    this.updateSDF();
     this.camera.setLevelSize(newWidth, this.level.height);
     this.updateSizeDisplay();
   }
@@ -191,6 +203,7 @@ export class LevelEditor {
       const cellX = Math.floor(worldX / this.level.terrain.cellSize);
       const cellY = Math.floor(worldY / this.level.terrain.cellSize);
       this.level.terrain.setCell(cellX, cellY, this.currentTool);
+      this.updateSDF();
     } else if (this.mode === 'start') {
       this.level.startPosition = new Vector2D(worldX, worldY);
       this.setMode('terrain');
@@ -228,9 +241,17 @@ export class LevelEditor {
     // No update needed for editor
   }
 
+  updateSDF() {
+    if (this.renderer.terrainRenderMode === 'sdf') {
+      this.terrainSDF = this.level.terrain.toSDFField();
+    } else {
+      this.terrainSDF = null;
+    }
+  }
+
   render() {
     this.renderer.clear();
-    this.renderer.renderTerrain(this.level.terrain, this.camera, true);
+    this.renderer.renderTerrain(this.level.terrain, this.camera, true, this.terrainSDF);
     this.renderer.renderEntities(this.level, this.camera);
   }
 }

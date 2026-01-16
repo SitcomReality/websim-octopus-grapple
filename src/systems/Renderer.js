@@ -17,16 +17,24 @@ export class Renderer {
     this.terrainTexture.src = 'terrain.jpg';
     this.terrainPattern = null;
     this.terrainTexture.onload = () => {
-      // Create repeating pattern once the image is loaded
       this.terrainPattern = this.ctx.createPattern(this.terrainTexture, 'repeat');
     };
+
+    // SDF Render Settings
+    this.terrainRenderMode = 'grid'; // 'grid' or 'sdf'
   }
 
   clear() {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  renderTerrain(terrain, camera, showGrid = false) {
+  renderTerrain(terrain, camera, showGrid = false, sdfField = null) {
+    if (this.terrainRenderMode === 'sdf' && sdfField) {
+      this.renderTerrainSDF(sdfField, camera);
+      if (showGrid) this.renderGrid(terrain, camera);
+      return;
+    }
+
     this.ctx.save();
     if (camera) {
       this.ctx.translate(-camera.position.x, -camera.position.y);
@@ -84,30 +92,72 @@ export class Renderer {
       }
     }
 
-    // Draw grid in editor mode
-    if (showGrid) {
-      this.ctx.strokeStyle = `rgba(255, 255, 255, ${EDITOR.GRID_OPACITY})`;
-      this.ctx.lineWidth = 1;
-      
-      // Vertical lines
-      for (let x = startX; x <= endX; x++) {
-        this.ctx.beginPath();
-        this.ctx.moveTo(x * terrain.cellSize, 0);
-        this.ctx.lineTo(x * terrain.cellSize, terrain.rows * terrain.cellSize);
-        this.ctx.stroke();
-      }
-      
-      // Horizontal lines (full width within view)
-      const viewLeft = camera ? camera.position.x : 0;
-      const viewRight = camera ? camera.position.x + camera.viewport.width : terrain.width;
-      
-      for (let y = 0; y <= terrain.rows; y++) {
-        this.ctx.beginPath();
-        this.ctx.moveTo(viewLeft, y * terrain.cellSize);
-        this.ctx.lineTo(viewRight, y * terrain.cellSize);
-        this.ctx.stroke();
+    this.ctx.restore();
+    if (showGrid) this.renderGrid(terrain, camera);
+  }
+
+  renderGrid(terrain, camera) {
+    this.ctx.save();
+    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
+    
+    this.ctx.strokeStyle = `rgba(255, 255, 255, ${EDITOR.GRID_OPACITY})`;
+    this.ctx.lineWidth = 1;
+
+    let startX = 0, endX = terrain.cols;
+    if (camera) {
+      startX = Math.max(0, Math.floor(camera.position.x / terrain.cellSize));
+      endX = Math.min(terrain.cols, Math.ceil((camera.position.x + camera.viewport.width) / terrain.cellSize) + 1);
+    }
+
+    for (let x = startX; x <= endX; x++) {
+      this.ctx.beginPath();
+      this.ctx.moveTo(x * terrain.cellSize, 0);
+      this.ctx.lineTo(x * terrain.cellSize, terrain.rows * terrain.cellSize);
+      this.ctx.stroke();
+    }
+    const viewLeft = camera ? camera.position.x : 0;
+    const viewRight = camera ? camera.position.x + camera.viewport.width : terrain.width;
+    for (let y = 0; y <= terrain.rows; y++) {
+      this.ctx.beginPath();
+      this.ctx.moveTo(viewLeft, y * terrain.cellSize);
+      this.ctx.lineTo(viewRight, y * terrain.cellSize);
+      this.ctx.stroke();
+    }
+    this.ctx.restore();
+  }
+
+  /**
+   * Renders the terrain by sampling the SDF at low resolution.
+   * This provides a smoother, more organic look than raw grid cells.
+   */
+  renderTerrainSDF(sdf, camera) {
+    this.ctx.save();
+    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
+
+    const step = 8; // Render resolution
+    const viewportX = camera ? camera.position.x : 0;
+    const viewportY = camera ? camera.position.y : 0;
+    const width = camera ? camera.viewport.width : sdf.width;
+    const height = camera ? camera.viewport.height : sdf.height;
+
+    const startX = Math.floor(viewportX / step) * step;
+    const startY = Math.floor(viewportY / step) * step;
+
+    for (let y = startY; y < startY + height + step; y += step) {
+      for (let x = startX; x < startX + width + step; x += step) {
+        const dist = sdf.sample(x, y);
+        if (dist <= 0) {
+          const type = sdf.getMaterial(Math.floor(x / sdf.resolution), Math.floor(y / sdf.resolution));
+          switch (type) {
+            case TERRAIN_TYPES.SLIPPERY: this.ctx.fillStyle = RENDERING.TERRAIN_SLIPPERY_COLOR; break;
+            case TERRAIN_TYPES.NON_ATTACHABLE: this.ctx.fillStyle = RENDERING.TERRAIN_NON_ATTACHABLE_COLOR; break;
+            default: this.ctx.fillStyle = this.terrainPattern || RENDERING.TERRAIN_COLOR; break;
+          }
+          this.ctx.fillRect(x, y, step, step);
+        }
       }
     }
+
     this.ctx.restore();
   }
 
