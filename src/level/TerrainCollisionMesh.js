@@ -163,9 +163,10 @@ export class TerrainCollisionMesh {
 
   /**
    * Intersect a segment with all edges and return closest hit from start.
+   * For rope/attach logic, NON_ATTACHABLE edges are ignored here.
    * Returns: { hit, point?, edge?, t? }
    */
-  intersectSegment(start, end, ignoreNonAttachable = true) {
+  intersectSegment(start, end) {
     const dir = end.subtract(start);
     const segLen = dir.magnitude();
     if (segLen === 0) return { hit: false };
@@ -190,7 +191,8 @@ export class TerrainCollisionMesh {
     for (let i = 0; i < candidateEdges.length; i++) {
       const edge = candidateEdges[i];
 
-      if (ignoreNonAttachable && edge.material === 'non_attachable') continue;
+      // Rope attach / pathfinding ignores non-attachable edges
+      if (edge.material === 'non_attachable') continue;
 
       const result = TerrainCollisionMesh._segmentIntersection(
         sx, sy, ex, ey,
@@ -224,9 +226,10 @@ export class TerrainCollisionMesh {
    *   { hit, point, edge, t }
    * Where `point` lies on the rope segment and `t` is the param in [0,1].
    *
-   * Capsule-style intersection between a rope segment and terrain edges.
+   * Note: this is currently provided as an optional helper for Phase 4
+   * tuning and is not yet wired into the main rope logic.
    */
-  intersectCapsule(start, end, radius, ignoreNonAttachable = true) {
+  intersectCapsule(start, end, radius) {
     const sx = start.x;
     const sy = start.y;
     const ex = end.x;
@@ -246,7 +249,8 @@ export class TerrainCollisionMesh {
     for (let i = 0; i < candidateEdges.length; i++) {
       const edge = candidateEdges[i];
 
-      if (ignoreNonAttachable && edge.material === 'non_attachable') continue;
+      // Rope attach/pathfinding still ignores non-attachable edges
+      if (edge.material === 'non_attachable') continue;
 
       const cp = TerrainCollisionMesh._segmentSegmentClosestPoints(
         sx, sy, ex, ey,
@@ -347,6 +351,12 @@ export class TerrainCollisionMesh {
 
     sc = Math.abs(sN) < SMALL_NUM ? 0.0 : sN / sD;
     tc = Math.abs(tN) < SMALL_NUM ? 0.0 : tN / tD;
+
+    // Clamp to segment extents
+    if (sc < 0 || sc > 1 || tc < 0 || tc > 1) {
+      // Outside one of the segments; treat as no valid closest points
+      return null;
+    }
 
     const r1x = x1 + sc * ux;
     const r1y = y1 + sc * uy;

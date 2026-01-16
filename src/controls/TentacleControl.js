@@ -55,13 +55,9 @@ export class TentacleControl {
     // where the physics engine previously thought the rope had suddenly become 
     // very slack because the last segment was much shorter than the total target.
     const lengthDiff = currentTotalLength - tentacle.targetLength;
-    let springMagnitude = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS * 100;
-    
-    // Clamp the spring force to prevent physics explosions when wrapping
-    const maxForce = 35000; 
-    springMagnitude = Math.max(-maxForce, Math.min(maxForce, springMagnitude));
-    
+    const springMagnitude = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS * 100;
     const springForce = ropeDir.multiply(springMagnitude);
+    
     fishbowl.velocity = fishbowl.velocity.add(springForce.multiply(dt));
     
     // Apply swing motion (tangential velocity transfer)
