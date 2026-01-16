@@ -1,5 +1,5 @@
 import { Vector2D } from '../utils/Vector2D.js';
-import { PHYSICS, TENTACLE } from '../utils/constants.js';
+import { PHYSICS, TENTACLE, DEBUG } from '../utils/constants.js';
 
 export class TentacleControl {
   static apply(fishbowl, tentacle, input, dt) {
@@ -63,6 +63,20 @@ export class TentacleControl {
     
     const springForce = ropeDir.multiply(springMagnitude);
     fishbowl.velocity = fishbowl.velocity.add(springForce.multiply(dt));
+    
+    // Store debug info about spring/radial for visualization/logging
+    tentacle.lastSpringDebug = {
+      ropeDir: { x: ropeDir.x, y: ropeDir.y },
+      radialVel,
+      springMagnitude,
+      springForce: { x: springForce.x, y: springForce.y },
+      currentTotalLength,
+      targetLength: tentacle.targetLength
+    };
+
+    if (DEBUG.DRAW_FORCES && DEBUG.ROPE_VERBOSE) {
+      console.log('[TentacleControl] spring debug:', tentacle.lastSpringDebug);
+    }
     
     // Apply swing motion (tangential velocity transfer)
     // This helps the angular momentum feel connected to the linear movement

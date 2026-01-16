@@ -1,4 +1,4 @@
-import { RENDERING, CONTROLS, TERRAIN_TYPES, EDITOR, DEBUG } from '../utils/constants.js';
+import { RENDERING, CONTROLS, TERRAIN_TYPES, EDITOR } from '../utils/constants.js';
 
 export class Renderer {
   constructor(canvas) {
@@ -403,51 +403,6 @@ export class Renderer {
       this.ctx.fillStyle = '#001010';
       this.ctx.fillText(String(i + 1), p.x, p.y);
       this.ctx.fillStyle = 'rgba(0, 255, 255, 0.8)';
-    }
-
-    // Draw per-iteration hit markers and normals if available (added for debugging)
-    if (debugState.hits && debugState.hits.length > 0) {
-      debugState.hits.forEach((h) => {
-        if (!h || !h.point || !h.edge) return;
-
-        // small red dot at hit point
-        this.ctx.fillStyle = 'rgba(255, 80, 80, 0.95)';
-        this.ctx.beginPath();
-        this.ctx.arc(h.point.x, h.point.y, 4, 0, Math.PI * 2);
-        this.ctx.fill();
-
-        // draw normal vector at hit point
-        const normal = h.edge.normal;
-        const nx = normal.x;
-        const ny = normal.y;
-        const len = 18;
-        this.ctx.strokeStyle = 'rgba(255, 120, 120, 0.95)';
-        this.ctx.lineWidth = 2;
-        this.ctx.beginPath();
-        this.ctx.moveTo(h.point.x, h.point.y);
-        this.ctx.lineTo(h.point.x + nx * len, h.point.y + ny * len);
-        this.ctx.stroke();
-
-        // draw the actual edge in bold for clarity
-        this.ctx.strokeStyle = 'rgba(255, 120, 80, 0.7)';
-        this.ctx.lineWidth = 2;
-        this.ctx.beginPath();
-        this.ctx.moveTo(h.edge.p1.x, h.edge.p1.y);
-        this.ctx.lineTo(h.edge.p2.x, h.edge.p2.y);
-        this.ctx.stroke();
-      });
-
-      // Optionally also print to console if verbose debug is enabled
-      if (DEBUG.ROPE_VERBOSE) {
-        try {
-          console.groupCollapsed('[Renderer] RopeDebug hits');
-          debugState.hits.forEach((h, idx) => {
-            const mat = h.edge && h.edge.material ? h.edge.material : 'unknown';
-            console.log(`hit[${idx}] iter=${h.iter} t=${h.t.toFixed(3)} pt=(${h.point.x.toFixed(1)},${h.point.y.toFixed(1)}) material=${mat}`, h.edge);
-          });
-          console.groupEnd();
-        } catch (e) {}
-      }
     }
 
     this.ctx.restore();
