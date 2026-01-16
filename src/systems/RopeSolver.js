@@ -2,13 +2,13 @@ import { COLLISION, DEBUG } from '../utils/constants.js';
 
 export class RopeSolver {
   /**
-   * Solve rope path Fishbowl -> pivots[] -> baseAnchor using iterative line clipping.
+   * Solve rope path Fishbowl -> pivots[] -> baseAnchor using iterative capsule clipping.
    *
    * Geometry-only: we cast from the bowl toward the terrain anchor, and every time we hit
    * an obstacle we:
    *   - record the intersection as a pivot
    *   - advance the start point slightly along the edge normal (into air)
-   *   - repeat up to maxIterations or until the segment is unobstructed.
+   *   - repeat up to maxIterations or until the capsule is unobstructed.
    *
    * The returned pivots are ordered from near-bowl to near-anchor, matching Tentacle expectations.
    *
@@ -24,9 +24,14 @@ export class RopeSolver {
       return [];
     }
 
-    // We already inflate terrain edges in the collision mesh, so treat the rope as
-    // a line segment here; thickness is handled by the inflated geometry.
-    const EPS_ADVANCE = COLLISION.INFLATION_RADIUS * 0.75;
+    // Treat the rope as a capsule whose radius roughly matches the inflated mesh radius.
+    const ropeRadius = COLLISION.INFLATION_RADIUS;
+    // How far to push the start point along the edge normal after creating a pivot.
+    // Use a slightly larger advance so we actually clear tight corners.
+    const EPS_ADVANCE = ropeRadius * 1.5; // e.g. 9px for a 6px radius
+    // Thresholds:
+    const PROGRESS_T_EPS = 0.01;          // if hit.t is smaller than this, we're not making real progress
+    const MIN_PIVOT_DIST_SQ = 5 * 5;      // 5px between consecutive pivots
 
     const pivots = [];
     let currentStart = bowlPos;
@@ -34,37 +39,71 @@ export class RopeSolver {
 
     if (DEBUG.ROPE_VERBOSE) {
       console.groupCollapsed && console.groupCollapsed('[RopeSolver] solvePath start');
-      console.log('Bowl:', bowlPos, 'Anchor:', baseAnchor, 'MaxIters:', maxIterations);
+      console.log('Bowl:', bowlPos, 'Anchor:', baseAnchor, 'MaxIters:', maxIterations, 'ropeRadius:', ropeRadius);
     }
 
     for (let iter = 0; iter < maxIterations; iter++) {
-      if (DEBUG.ROPE_VERBOSE) console.log(`  Iter ${iter}: casting from`, currentStart, '->', target);
+      if (DEBUG.ROPE_VERBOSE) {
+        console.log(`[RopeSolver] Iter ${iter}: cast from`, currentStart, 'to', target);
+      }
 
-      // Cast from current rope start toward the anchor.
-      // Do NOT ignore non-attachable edges here – the rope should still wrap
-      // physically around them even if it can't stick to them as an anchor.
-      const hit = collisionMesh.intersectSegment(currentStart, target, false);
+      // Capsule cast that respects rope thickness (authoritative for wrapping).
+      let capsuleHit = null;
+      if (collisionMesh.intersectCapsule) {
+        capsuleHit = collisionMesh.intersectCapsule(currentStart, target, ropeRadius, false);
+      }
 
-      // Optionally compare to capsule test to detect missed collisions due to thickness assumptions
-      if (DEBUG.ROPE_COMPARE_CAPSULE && collisionMesh.intersectCapsule) {
-        const cap = collisionMesh.intersectCapsule(currentStart, target, COLLISION.INFLATION_RADIUS, false);
-        if ((!hit || !hit.hit) && cap && cap.hit) {
-          console.warn('[RopeSolver] segment missed but capsule HIT on same cast', { iter, cap });
-        } else if (hit && cap && cap.hit && Math.abs(hit.t - cap.t) > 1e-3) {
-          console.log('[RopeSolver] segment vs capsule t mismatch', { iter, segmentT: hit.t, capsuleT: cap.t, segmentEdge: hit.edge, capsuleEdge: cap.edge });
+      // Optional comparison against thin segment for debugging only.
+      if (DEBUG.ROPE_COMPARE_CAPSULE) {
+        const segmentHit = collisionMesh.intersectSegment(currentStart, target, false);
+        const segmentT = segmentHit && segmentHit.hit ? segmentHit.t : null;
+        const capsuleT = capsuleHit && capsuleHit.hit ? capsuleHit.t : null;
+        if (segmentT !== null && capsuleT !== null && Math.abs(segmentT - capsuleT) > 1e-3) {
+          console.log('[RopeSolver] segment vs capsule t mismatch', { iter, segmentT, capsuleT });
+        }
+        if ((!segmentHit || !segmentHit.hit) && capsuleHit && capsuleHit.hit) {
+          console.log('[RopeSolver] segment missed but capsule HIT on same cast', { iter, cap: capsuleHit });
         }
       }
 
-      if (!hit || !hit.hit || !hit.point || !hit.edge) {
-        // Segment from currentStart to target is clear; no more wraps needed.
-        if (DEBUG.ROPE_VERBOSE) console.log('  No hit found, finished at iter', iter);
+      const hit = (capsuleHit && capsuleHit.hit) ? capsuleHit : null;
+
+      if (!hit || !hit.point || !hit.edge) {
+        // Capsule from currentStart to target is clear; no more wraps needed.
+        if (DEBUG.ROPE_VERBOSE) console.log('  No capsule hit found, finished at iter', iter);
         break;
       }
 
       const pivotPoint = hit.point;
 
       if (DEBUG.ROPE_VERBOSE) {
-        console.log('  Hit edge:', hit.edge, 'at point:', pivotPoint, 't:', hit.t);
+        console.log('[RopeSolver] capsuleHit', {
+          iter,
+          t: hit.t,
+          point: pivotPoint,
+          material: hit.edge.material
+        });
+      }
+
+      // Progress guard: if we keep hitting almost immediately after start, we're stuck.
+      if (hit.t < PROGRESS_T_EPS) {
+        if (DEBUG.ROPE_VERBOSE) {
+          console.log('  Hit t too small (progress guard), breaking. t =', hit.t);
+        }
+        break;
+      }
+
+      // Deduplicate pivots: don't add if we're effectively on top of the last pivot.
+      if (pivots.length > 0) {
+        const last = pivots[pivots.length - 1];
+        const dxLast = pivotPoint.x - last.x;
+        const dyLast = pivotPoint.y - last.y;
+        if (dxLast * dxLast + dyLast * dyLast < MIN_PIVOT_DIST_SQ) {
+          if (DEBUG.ROPE_VERBOSE) {
+            console.log('  Pivot too close to previous (dedup guard), breaking. distSq =', dxLast * dxLast + dyLast * dyLast);
+          }
+          break;
+        }
       }
 
       // If we're extremely close to the anchor, further wrapping won't help;
@@ -81,7 +120,7 @@ export class RopeSolver {
 
       // Advance the start point slightly along the edge normal into free space.
       // The edge normal points toward air by construction, so nudging along it
-      // tends to move us off the blocking corner.
+      // tends to move us off the blocking corner while clearing the rope radius.
       currentStart = pivotPoint.add(hit.edge.normal.multiply(EPS_ADVANCE));
 
       if (DEBUG.ROPE_VERBOSE) {
