@@ -104,9 +104,10 @@ export class Level {
     // -----------------------------------------------------------------------
 
     // Start a bit above the left "hill" so you immediately have space to fire.
+    // Moved slightly higher to avoid spawning inside terrain.
     level.startPosition = new Vector2D(
       5 * level.terrain.cellSize,
-      (rows - 5) * level.terrain.cellSize
+      (rows - 8) * level.terrain.cellSize
     );
 
     // Finish high on the right above the raised plateau
