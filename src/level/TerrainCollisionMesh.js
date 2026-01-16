@@ -219,6 +219,154 @@ export class TerrainCollisionMesh {
   }
 
   /**
+   * Capsule-style intersection between a rope segment and terrain edges.
+   * Treats the rope as a segment with radius and finds the closest edge
+   * whose distance to the rope is < radius. Returns the closest hit along
+   * the rope centerline:
+   *   { hit, point, edge, t }
+   * Where `point` lies on the rope segment and `t` is the param in [0,1].
+   *
+   * Note: this is currently provided as an optional helper for Phase 4
+   * tuning and is not yet wired into the main rope logic.
+   */
+  intersectCapsule(start, end, radius) {
+    const sx = start.x;
+    const sy = start.y;
+    const ex = end.x;
+    const ey = end.y;
+
+    const minX = Math.min(sx, ex) - radius;
+    const maxX = Math.max(sx, ex) + radius;
+    const minY = Math.min(sy, ey) - radius;
+    const maxY = Math.max(sy, ey) + radius;
+
+    const candidateEdges = this.getEdgesInAABB(minX, minY, maxX, maxY);
+
+    let closestT = Infinity;
+    let hitPoint = null;
+    let hitEdge = null;
+
+    for (let i = 0; i < candidateEdges.length; i++) {
+      const edge = candidateEdges[i];
+
+      // Rope attach/pathfinding still ignores non-attachable edges
+      if (edge.material === 'non_attachable') continue;
+
+      const cp = TerrainCollisionMesh._segmentSegmentClosestPoints(
+        sx, sy, ex, ey,
+        edge.p1.x, edge.p1.y, edge.p2.x, edge.p2.y
+      );
+      if (!cp) continue;
+
+      const distSq = (cp.r1x - cp.r2x) * (cp.r1x - cp.r2x) +
+                     (cp.r1y - cp.r2y) * (cp.r1y - cp.r2y);
+      if (distSq > radius * radius) continue;
+
+      // We only care about hits along the rope segment (s in [0,1])
+      const t = cp.s;
+      if (t > 0.0001 && t < closestT && t <= 1.0) {
+        closestT = t;
+        hitPoint = new Vector2D(cp.r1x, cp.r1y);
+        hitEdge = edge;
+      }
+    }
+
+    if (!hitEdge) return { hit: false };
+
+    return {
+      hit: true,
+      point: hitPoint,
+      edge: hitEdge,
+      t: closestT
+    };
+  }
+
+  /**
+   * Compute closest points between two segments:
+   *   R1(s) = P1 + s*(P2-P1), s in [0,1]
+   *   R2(t) = P3 + t*(P4-P3), t in [0,1]
+   * Returns { s, t, r1x, r1y, r2x, r2y } or null if degenerate.
+   */
+  static _segmentSegmentClosestPoints(x1, y1, x2, y2, x3, y3, x4, y4) {
+    const ux = x2 - x1;
+    const uy = y2 - y1;
+    const vx = x4 - x3;
+    const vy = y4 - y3;
+    const wx = x1 - x3;
+    const wy = y1 - y3;
+
+    const a = ux * ux + uy * uy; // |u|^2
+    const b = ux * vx + uy * vy; // u·v
+    const c = vx * vx + vy * vy; // |v|^2
+    const d = ux * wx + uy * wy; // u·w
+    const e = vx * wx + vy * wy; // v·w
+    const D = a * c - b * b;     // Always >= 0
+
+    const SMALL_NUM = 1e-6;
+    let sc, sN, sD = D;
+    let tc, tN, tD = D;
+
+    // Compute the line parameters of the two closest points
+    if (D < SMALL_NUM) {
+      // The lines are almost parallel
+      sN = 0.0;
+      sD = 1.0;
+      tN = e;
+      tD = c;
+    } else {
+      sN = (b * e - c * d);
+      tN = (a * e - b * d);
+      if (sN < 0) {
+        sN = 0;
+        tN = e;
+        tD = c;
+      } else if (sN > sD) {
+        sN = sD;
+        tN = e + b;
+        tD = c;
+      }
+    }
+
+    if (tN < 0) {
+      tN = 0;
+      if (-d < 0) {
+        sN = 0;
+      } else if (-d > a) {
+        sN = sD;
+      } else {
+        sN = -d;
+        sD = a;
+      }
+    } else if (tN > tD) {
+      tN = tD;
+      if (-d + b < 0) {
+        sN = 0;
+      } else if (-d + b > a) {
+        sN = sD;
+      } else {
+        sN = -d + b;
+        sD = a;
+      }
+    }
+
+    sc = Math.abs(sN) < SMALL_NUM ? 0.0 : sN / sD;
+    tc = Math.abs(tN) < SMALL_NUM ? 0.0 : tN / tD;
+
+    // Clamp to segment extents
+    if (sc < 0 || sc > 1 || tc < 0 || tc > 1) {
+      // Outside one of the segments; treat as no valid closest points
+      return null;
+    }
+
+    const r1x = x1 + sc * ux;
+    const r1y = y1 + sc * uy;
+    const r2x = x3 + tc * vx;
+    const r2y = y3 + tc * vy;
+
+    return { s: sc, t: tc, r1x, r1y, r2x, r2y };
+  }
+
+  /**
    * Segment/segment intersection; returns { t, u, x, y } or null.
    * (start1 + t*(end1-start1)) = (start2 + u*(end2-start2))
    */
