@@ -112,5 +112,5 @@ export const BACKGROUND = {
 };
 
 export const DEBUG = {
-  ROPE_SOLVER: false, // Set true to visualize rope solver geometry
+  ROPE_SOLVER: true, // Set true to visualize rope solver geometry
 };
