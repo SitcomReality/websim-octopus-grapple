@@ -52,6 +52,10 @@ export class LevelEditor {
             <input type="checkbox" id="sdf-toggle">
             SDF Visuals
           </label>
+          <label title="Show collision mesh edges">
+            <input type="checkbox" id="collision-mesh-toggle">
+            Mesh Overlay
+          </label>
         </div>
         <div class="tool-group">
           <label>Size:</label>
@@ -96,6 +100,10 @@ export class LevelEditor {
       this.updateSDF();
     });
 
+    document.getElementById('collision-mesh-toggle').addEventListener('change', (e) => {
+      this.renderer.showCollisionMesh = e.target.checked;
+    });
+
     document.getElementById('width-inc').addEventListener('click', () => this.changeWidth(COLLISION.TERRAIN_CELL_SIZE * 10));
     document.getElementById('width-dec').addEventListener('click', () => this.changeWidth(-COLLISION.TERRAIN_CELL_SIZE * 10));
     
@@ -106,6 +114,7 @@ export class LevelEditor {
         this.camera.setLevelSize(this.level.width, this.level.height);
         this.camera.position.set(0, 0);
         this.updateSizeDisplay();
+        this.updateSDF();
       }
     });
     
@@ -252,6 +261,9 @@ export class LevelEditor {
   render() {
     this.renderer.clear();
     this.renderer.renderTerrain(this.level.terrain, this.camera, true, this.level.terrainSDF);
+    if (this.renderer.showCollisionMesh && this.level.terrain.collisionMesh) {
+      this.renderer.renderCollisionMesh(this.level.terrain.collisionMesh, this.camera);
+    }
     this.renderer.renderEntities(this.level, this.camera);
   }
 }

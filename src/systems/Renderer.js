@@ -22,6 +22,9 @@ export class Renderer {
 
     // SDF Render Settings
     this.terrainRenderMode = 'grid'; // 'grid' or 'sdf'
+
+    // Debug: collision mesh overlay
+    this.showCollisionMesh = false;
   }
 
   clear() {
@@ -324,6 +327,43 @@ export class Renderer {
     this.ctx.lineTo(reticleX, reticleY + 12);
     this.ctx.stroke();
     
+    this.ctx.restore();
+  }
+
+  /**
+   * Debug rendering for TerrainCollisionMesh.
+   * Draws all edges as colored lines over the world.
+   */
+  renderCollisionMesh(collisionMesh, camera) {
+    if (!collisionMesh || !collisionMesh.edges || collisionMesh.edges.length === 0) return;
+
+    this.ctx.save();
+    if (camera) {
+      this.ctx.translate(-camera.position.x, -camera.position.y);
+    }
+
+    this.ctx.lineWidth = 2;
+
+    collisionMesh.edges.forEach(edge => {
+      // Color by material to help visualize behavior
+      switch (edge.material) {
+        case 'slippery':
+          this.ctx.strokeStyle = 'rgba(80, 200, 255, 0.9)';
+          break;
+        case 'non_attachable':
+          this.ctx.strokeStyle = 'rgba(200, 80, 80, 0.9)';
+          break;
+        default:
+          this.ctx.strokeStyle = 'rgba(120, 255, 160, 0.9)';
+          break;
+      }
+
+      this.ctx.beginPath();
+      this.ctx.moveTo(edge.p1.x, edge.p1.y);
+      this.ctx.lineTo(edge.p2.x, edge.p2.y);
+      this.ctx.stroke();
+    });
+
     this.ctx.restore();
   }
 
