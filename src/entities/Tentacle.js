@@ -1,5 +1,5 @@
 import { Vector2D } from '../utils/Vector2D.js';
-import { TENTACLE } from '../utils/constants.js';
+import { TENTACLE, COLLISION } from '../utils/constants.js';
 
 export class Tentacle {
   constructor() {
