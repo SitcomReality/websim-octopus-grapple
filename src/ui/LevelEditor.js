@@ -10,7 +10,7 @@ export class LevelEditor {
     this.onExit = onExit;
     this.onPlay = onPlay;
     this.renderer = new Renderer(canvas);
-    this.level = new Level(RENDERING.CANVAS_WIDTH, REENDERING.CANVAS_HEIGHT * 2, true);
+    this.level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT * 2, true);
     
     this.camera = new Camera(canvas.width, canvas.height);
     this.camera.setLevelSize(this.level.width, this.level.height);
