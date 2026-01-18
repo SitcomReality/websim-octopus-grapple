@@ -18,7 +18,7 @@ export class RopeSolver {
    * @param {number} maxIterations
    * @returns {{x:number,y:number}[]} pivots from near-bowl to near-anchor
    */
-  static solvePath(bowlPos, baseAnchor, collisionMesh, maxIterations = 16, isLoggingEnabled = false) {
+  static solvePath(bowlPos, baseAnchor, collisionMesh, maxIterations = 20, isLoggingEnabled = false) {
     const shouldLog = DEBUG.ROPE_VERBOSE && isLoggingEnabled;
 
     if (!collisionMesh || !collisionMesh.edges || collisionMesh.edges.length === 0) {
@@ -46,11 +46,11 @@ export class RopeSolver {
     // Treat the rope as a capsule whose radius roughly matches the inflated mesh radius.
     const ropeRadius = COLLISION.INFLATION_RADIUS;
     // How far to push the start point along the edge normal after creating a pivot.
-    // We want to be far enough to clear the current edge but not so far we jump over nearby geometry.
-    const EPS_ADVANCE = ropeRadius + 1.5; 
+    // Reduced to keep start points closer to the actual corners for tighter wrapping.
+    const EPS_ADVANCE = 2.0; 
     // Thresholds:
-    const PROGRESS_T_EPS = 0.001;          // Lowered to catch very close corner hits
-    const MIN_PIVOT_DIST_SQ = 1 * 1;      // Lowered significantly to allow tight corner wraps
+    const PROGRESS_T_EPS = 0.0001;          // Stricter to catch even tiny progress
+    const MIN_PIVOT_DIST_SQ = 0.04;        // Stricter deduplication (0.2^2) to allow subtle corner pivots
 
     const pivots = []; // Each element: { x, y, normal: {x, y} }
     let currentStart = bowlPos;
@@ -110,21 +110,22 @@ export class RopeSolver {
         // Dot product to check if the surface normal is roughly the same
         const normalDot = hit.edge.normal.x * last.normal.x + hit.edge.normal.y * last.normal.y;
 
-        // If it's a duplicate on the same face, nudge forward and keep looking.
+        // If it's a duplicate on the same face, nudge forward more aggressively.
         if (distSq < MIN_PIVOT_DIST_SQ && normalDot > 0.99) {
           if (shouldLog) console.log(`  Skipping near-duplicate pivot on same face (distSq=${fmtNum(distSq)}, dot=${fmtNum(normalDot)})`);
-          // Nudge currentStart a bit more along the ray to the target
-          const rayDir = target.subtract(currentStart).normalize();
-          currentStart = currentStart.add(rayDir.multiply(2.0));
+          // Nudge currentStart forward along the cast ray to bypass the sticky spot
+          const castDir = target.subtract(currentStart).normalize();
+          currentStart = currentStart.add(castDir.multiply(5.0)); // Increased nudge to clear grazing edge
           continue; 
         }
       }
 
       // Progress guard: if we keep hitting almost immediately after start, nudge forward.
+      // This is crucial for avoiding getting stuck in "grazing" re-hits.
       if (hit.t < PROGRESS_T_EPS) {
         if (shouldLog) console.log(`  Hit t too small (${fmtNum(hit.t)}), nudging start forward to bypass...`);
-        const rayDir = target.subtract(currentStart).normalize();
-        currentStart = currentStart.add(rayDir.multiply(1.0));
+        const castDir = target.subtract(currentStart).normalize();
+        currentStart = currentStart.add(castDir.multiply(2.0)); // Nudge forward along the rope path
         continue;
       }
 
@@ -149,7 +150,16 @@ export class RopeSolver {
       // We also add a small nudge along the direction of the cast to help "turn the corner"
       // and ensure the next cast starts slightly further along the path.
       const castDir = target.subtract(currentStart).normalize();
-      currentStart = pivotPoint.add(hit.edge.normal.multiply(EPS_ADVANCE)).add(castDir.multiply(1.0));
+      
+      // Calculate tangent direction along the edge that aligns with cast direction.
+      // This "walks" the solver along the edge to find the corner faster.
+      const tangent = new Vector2D(-hit.edge.normal.y, hit.edge.normal.x);
+      const tangentSide = tangent.dot(castDir) > 0 ? 1 : -1;
+      const walkDir = tangent.multiply(tangentSide);
+
+      currentStart = pivotPoint
+        .add(hit.edge.normal.multiply(EPS_ADVANCE))
+        .add(walkDir.multiply(EPS_ADVANCE * 0.5)); // Add tangential walk component
 
       if (shouldLog) {
         console.log(`  Advanced start to ${fmtVec(currentStart)} using edge normal ${fmtVec(hit.edge.normal)} EPS_ADVANCE ${fmtNum(EPS_ADVANCE)}`);
