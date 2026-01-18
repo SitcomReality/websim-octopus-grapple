@@ -2,6 +2,11 @@ import { Vector2D } from '../utils/Vector2D.js';
 import { PHYSICS } from '../utils/constants.js';
 
 export class TentacleControl {
+  /**
+   * Simplified control: while attached, we only apply swing torque based on input.
+   * Rope length, wrapping, and positional constraints are handled purely geometrically
+   * inside Tentacle.updateWrapping (no spring forces here).
+   */
   static apply(fishbowl, tentacle, input, dt) {
     if (!tentacle.isAttached) return;
 

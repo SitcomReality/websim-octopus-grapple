@@ -28,20 +28,10 @@ function startGame(levelIndex) {
 
 function startEditor() {
   currentMode = 'editor';
-  // Pass an onPlay callback so the editor can immediately launch the edited level.
-  editor = new LevelEditor(canvas, 
-    // onExit
-    () => {
-      editor = null;
-      showMenu();
-    },
-    // onPlay(levelData)
-    (levelData) => {
-      // Close editor and launch the custom level
-      editor = null;
-      loadCustomLevel(levelData);
-    }
-  );
+  editor = new LevelEditor(canvas, () => {
+    editor = null;
+    showMenu();
+  });
 }
 
 function loadCustomLevel(levelData) {

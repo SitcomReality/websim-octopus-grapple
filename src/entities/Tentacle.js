@@ -5,14 +5,27 @@ export class Tentacle {
   constructor() {
     this.isActive = false;
     this.isAttached = false;
+
+    // Static terrain anchor where the rope first sticks.
     this.attachPoint = null;
+
+    // Chain of rope vertices from anchor to bowl.
+    // points[0] is always the anchor; points[points.length - 1] is the bowl.
     this.points = [];
+
+    // Rest (desired) rope length; enforced geometrically each tick.
     this.restLength = 0;
+
+    // For rendering backward-compatibility
     this.anchorPoint = null;
     this.wrapPoints = [];
+
+    // Flight state (before attachment)
     this.currentLength = 0;
     this.launchAngle = 0;
-    this.position = new Vector2D(0, 0);
+    this.position = new Vector2D(0, 0); // tip while flying
+
+    // Simple flags
     this.isSlippery = false;
   }
 
@@ -242,10 +255,14 @@ export class Tentacle {
           );
 
           if (hit && hit.hit && hit.edge) {
+            // If the hit is extremely close, cancel extension and clamp restLength
+            // so we don't keep trying to push into the obstacle.
             if (hit.t < 0.01) {
               newEnd = currentEnd.clone();
               fishbowl.position = newEnd;
+              // Clamp rope target length to the current geometry to avoid repeated pushes
               this.restLength = totalLength;
+              // Keep last point synced and bail out.
               this.points[this.points.length - 1] = fishbowl.position.clone();
               this.anchorPoint = this.points[0].clone();
               if (this.points.length > 2) {
@@ -253,8 +270,11 @@ export class Tentacle {
               } else {
                 this.wrapPoints = [];
               }
+              this.lastSolveDebug = null;
               return;
             }
+
+            // Otherwise, move only up to just before the collision point.
             const safeFactor = Math.max(0, Math.min(1, hit.t * 0.9));
             const safeMove = desiredMove * safeFactor;
             newEnd = new Vector2D(
@@ -286,6 +306,8 @@ export class Tentacle {
       this.wrapPoints = [];
     }
 
+    // No solver debug in the simplified system.
+    this.lastSolveDebug = null;
   }
 
   _computeTotalLength() {
