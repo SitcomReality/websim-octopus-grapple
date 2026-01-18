@@ -1,14 +1,13 @@
-import { RENDERING, TERRAIN_TYPES, EDITOR } from '../../utils/constants.js';
+import { RENDERING, TERRAIN_TYPES, EDITOR } from '../utils/constants.js';
 
 export class TerrainRenderer {
-  constructor(renderer) {
-    this.renderer = renderer;
-    this.ctx = renderer.ctx;
+  constructor(ctx) {
+    this.ctx = ctx;
   }
 
-  render(terrain, camera, showGrid = false, sdfField = null, mode = 'grid') {
+  render(terrain, camera, showGrid = false, sdfField = null, terrainPattern = null, mode = 'grid') {
     if (mode === 'sdf' && sdfField) {
-      this.renderSDF(sdfField, camera);
+      this.renderSDF(sdfField, camera, terrainPattern);
       if (terrain.collisionMesh) {
         this.renderBorders(terrain.collisionMesh, camera);
       }
@@ -24,18 +23,19 @@ export class TerrainRenderer {
     let startX = 0;
     let endX = terrain.cols;
     if (camera) {
-      startX = Math.max(0, Math.floor(camera.position.x / terrain.cellSize));
-      endX = Math.min(terrain.cols, Math.ceil((camera.position.x + camera.viewport.width) / terrain.cellSize) + 1);
+      startX = Math.floor(camera.position.x / terrain.cellSize);
+      endX = Math.ceil((camera.position.x + camera.viewport.width) / terrain.cellSize) + 1;
+      startX = Math.max(0, startX);
+      endX = Math.min(terrain.cols, endX);
     }
 
     for (let y = 0; y < terrain.rows; y++) {
       for (let x = startX; x < endX; x++) {
         const cellType = terrain.getCell(x, y);
-
         if (cellType !== TERRAIN_TYPES.AIR) {
           switch (cellType) {
             case TERRAIN_TYPES.SOLID:
-              this.ctx.fillStyle = this.renderer.terrainPattern || RENDERING.TERRAIN_COLOR;
+              this.ctx.fillStyle = terrainPattern || RENDERING.TERRAIN_COLOR;
               break;
             case TERRAIN_TYPES.SLIPPERY:
               this.ctx.fillStyle = RENDERING.TERRAIN_SLIPPERY_COLOR;
@@ -53,7 +53,6 @@ export class TerrainRenderer {
             this.ctx.lineTo(quad[2].x, quad[2].y);
             this.ctx.lineTo(quad[3].x, quad[3].y);
             this.ctx.closePath();
-            
             this.ctx.strokeStyle = this.ctx.fillStyle;
             this.ctx.lineWidth = 1;
             this.ctx.fill();
@@ -62,27 +61,21 @@ export class TerrainRenderer {
         }
       }
     }
-
     this.ctx.restore();
 
     if (terrain.collisionMesh) {
       this.renderBorders(terrain.collisionMesh, camera);
     }
-
     if (showGrid) this.renderGrid(terrain, camera);
   }
 
   renderBorders(collisionMesh, camera) {
     if (!collisionMesh || !collisionMesh.edges) return;
-
     this.ctx.save();
-    if (camera) {
-      this.ctx.translate(-camera.position.x, -camera.position.y);
-    }
+    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
 
     this.ctx.lineCap = 'round';
     this.ctx.lineJoin = 'round';
-
     const viewportPadding = 30;
 
     collisionMesh.edges.forEach(edge => {
@@ -102,7 +95,6 @@ export class TerrainRenderer {
       const n = edge.normal;
       const p1 = edge.p1;
       const p2 = edge.p2;
-
       const fillWidth = Math.abs(n.y) * 16 + 4;
       const isTop = n.y < -0.1;
       const color = isTop ? RENDERING.TERRAIN_BORDER_TOP : RENDERING.TERRAIN_BORDER_BOTTOM;
@@ -128,14 +120,12 @@ export class TerrainRenderer {
       this.ctx.lineTo(p2.x - n.x * (fillWidth - 1), p2.y - n.y * (fillWidth - 1));
       this.ctx.stroke();
     });
-
     this.ctx.restore();
   }
 
   renderGrid(terrain, camera) {
     this.ctx.save();
     if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
-    
     this.ctx.strokeStyle = `rgba(255, 255, 255, ${EDITOR.GRID_OPACITY})`;
     this.ctx.lineWidth = 1;
 
@@ -162,7 +152,7 @@ export class TerrainRenderer {
     this.ctx.restore();
   }
 
-  renderSDF(sdf, camera) {
+  renderSDF(sdf, camera, terrainPattern) {
     this.ctx.save();
     if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
 
@@ -183,45 +173,31 @@ export class TerrainRenderer {
           switch (type) {
             case TERRAIN_TYPES.SLIPPERY: this.ctx.fillStyle = RENDERING.TERRAIN_SLIPPERY_COLOR; break;
             case TERRAIN_TYPES.NON_ATTACHABLE: this.ctx.fillStyle = RENDERING.TERRAIN_NON_ATTACHABLE_COLOR; break;
-            default: this.ctx.fillStyle = this.renderer.terrainPattern || RENDERING.TERRAIN_COLOR; break;
+            default: this.ctx.fillStyle = terrainPattern || RENDERING.TERRAIN_COLOR; break;
           }
           this.ctx.fillRect(x, y, step, step);
         }
       }
     }
-
     this.ctx.restore();
   }
 
   renderCollisionMesh(collisionMesh, camera) {
-    if (!collisionMesh || !collisionMesh.edges || collisionMesh.edges.length === 0) return;
-
+    if (!collisionMesh || !collisionMesh.edges) return;
     this.ctx.save();
-    if (camera) {
-      this.ctx.translate(-camera.position.x, -camera.position.y);
-    }
-
+    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
     this.ctx.lineWidth = 2;
-
     collisionMesh.edges.forEach(edge => {
       switch (edge.material) {
-        case 'slippery':
-          this.ctx.strokeStyle = 'rgba(80, 200, 255, 0.9)';
-          break;
-        case 'non_attachable':
-          this.ctx.strokeStyle = 'rgba(200, 80, 80, 0.9)';
-          break;
-        default:
-          this.ctx.strokeStyle = 'rgba(120, 255, 160, 0.9)';
-          break;
+        case 'slippery': this.ctx.strokeStyle = 'rgba(80, 200, 255, 0.9)'; break;
+        case 'non_attachable': this.ctx.strokeStyle = 'rgba(200, 80, 80, 0.9)'; break;
+        default: this.ctx.strokeStyle = 'rgba(120, 255, 160, 0.9)'; break;
       }
-
       this.ctx.beginPath();
       this.ctx.moveTo(edge.p1.x, edge.p1.y);
       this.ctx.lineTo(edge.p2.x, edge.p2.y);
       this.ctx.stroke();
     });
-
     this.ctx.restore();
   }
 }

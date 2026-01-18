@@ -1,20 +1,16 @@
-import { RENDERING } from '../../utils/constants.js';
+import { RENDERING, CONTROLS } from '../utils/constants.js';
 
 export class EntityRenderer {
-  constructor(renderer) {
-    this.renderer = renderer;
-    this.ctx = renderer.ctx;
+  constructor(ctx) {
+    this.ctx = ctx;
   }
 
   renderEntities(level, camera, activeFragments = []) {
     this.ctx.save();
-    if (camera) {
-      this.ctx.translate(-camera.position.x, -camera.position.y);
-    }
+    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
 
     level.keyFragments.forEach((f) => {
       if (activeFragments && !activeFragments.includes(f)) return;
-
       this.ctx.fillStyle = RENDERING.KEY_FRAGMENT_COLOR;
       this.ctx.beginPath();
       this.ctx.moveTo(f.x, f.y - 15);
@@ -48,28 +44,45 @@ export class EntityRenderer {
     this.ctx.restore();
   }
 
-  renderFishbowl(fishbowl, camera) {
-    const pos = fishbowl.position;
-    
+  renderFishbowl(fishbowl, camera, sprite) {
     this.ctx.save();
-    if (camera) {
-      this.ctx.translate(-camera.position.x, -camera.position.y);
-    }
-    this.ctx.translate(pos.x, pos.y);
+    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
+    this.ctx.translate(fishbowl.position.x, fishbowl.position.y);
     this.ctx.scale(fishbowl.facingRight ? 1 : -1, 1);
     this.ctx.rotate(fishbowl.rotation);
     
-    if (this.renderer.bowlopusSprite.complete) {
+    if (sprite && sprite.complete) {
       const drawWidth = fishbowl.radius * 2.6;
       const drawHeight = drawWidth * (372 / 448);
-      this.ctx.drawImage(this.renderer.bowlopusSprite, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      this.ctx.drawImage(sprite, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
     } else {
       this.ctx.fillStyle = RENDERING.FISHBOWL_COLOR;
       this.ctx.beginPath();
       this.ctx.arc(0, 0, fishbowl.radius, 0, Math.PI * 2);
       this.ctx.fill();
     }
+    this.ctx.restore();
+  }
+
+  renderReticle(fishbowl, localAngle, camera) {
+    const distance = CONTROLS.RETICLE_DISTANCE;
+    const worldAngle = fishbowl.facingRight ? localAngle : Math.PI - localAngle;
+    const reticleX = fishbowl.position.x + Math.cos(worldAngle) * distance;
+    const reticleY = fishbowl.position.y + Math.sin(worldAngle) * distance;
     
+    this.ctx.save();
+    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
+    this.ctx.strokeStyle = RENDERING.RETICLE_COLOR;
+    this.ctx.lineWidth = 2;
+    this.ctx.beginPath();
+    this.ctx.arc(reticleX, reticleY, 8, 0, Math.PI * 2);
+    this.ctx.stroke();
+    this.ctx.beginPath();
+    this.ctx.moveTo(reticleX - 12, reticleY);
+    this.ctx.lineTo(reticleX + 12, reticleY);
+    this.ctx.moveTo(reticleX, reticleY - 12);
+    this.ctx.lineTo(reticleX, reticleY + 12);
+    this.ctx.stroke();
     this.ctx.restore();
   }
 }

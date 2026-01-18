@@ -1,18 +1,14 @@
-import { RENDERING, CONTROLS } from '../../utils/constants.js';
+import { RENDERING } from '../utils/constants.js';
 
-export class RopeRenderer {
-  constructor(renderer) {
-    this.renderer = renderer;
-    this.ctx = renderer.ctx;
+export class TentacleRenderer {
+  constructor(ctx) {
+    this.ctx = ctx;
   }
 
-  renderTentacle(tentacle, fishbowl, camera) {
+  render(tentacle, fishbowl, camera) {
     if (!tentacle.isActive) return;
-
     this.ctx.save();
-    if (camera) {
-      this.ctx.translate(-camera.position.x, -camera.position.y);
-    }
+    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
 
     let points = [];
     if (tentacle.isAttached && tentacle.points && tentacle.points.length >= 2) {
@@ -44,7 +40,6 @@ export class RopeRenderer {
       this.ctx.beginPath();
       this.ctx.arc(tentacle.anchorPoint.x, tentacle.anchorPoint.y, 5, 0, Math.PI * 2);
       this.ctx.fill();
-
       if (tentacle.wrapPoints && tentacle.wrapPoints.length > 0) {
         this.ctx.globalAlpha = 0.8;
         for (let i = 0; i < tentacle.wrapPoints.length; i++) {
@@ -56,7 +51,6 @@ export class RopeRenderer {
         this.ctx.globalAlpha = 1.0;
       }
     }
-
     this.ctx.restore();
   }
 
@@ -66,31 +60,17 @@ export class RopeRenderer {
     if (!bowlPos || !anchor) return;
 
     this.ctx.save();
-    if (camera) {
-      this.ctx.translate(-camera.position.x, -camera.position.y);
-    }
+    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
 
     const allPoints = [bowlPos, ...pivots, anchor];
-
-    let minX = allPoints[0].x;
-    let maxX = allPoints[0].x;
-    let minY = allPoints[0].y;
-    let maxY = allPoints[0].y;
+    let minX = allPoints[0].x, maxX = allPoints[0].x, minY = allPoints[0].y, maxY = allPoints[0].y;
     for (let i = 1; i < allPoints.length; i++) {
       const p = allPoints[i];
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
+      if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
     }
-
     const padding = 10;
-    minX -= padding;
-    maxX += padding;
-    minY -= padding;
-    maxY += padding;
-
-    const candidateEdges = collisionMesh.getEdgesInAABB(minX, minY, maxX, maxY);
+    const candidateEdges = collisionMesh.getEdgesInAABB(minX - padding, minY - padding, maxX + padding, maxY + padding);
 
     this.ctx.lineWidth = 1;
     this.ctx.strokeStyle = 'rgba(120, 120, 255, 0.2)';
@@ -114,22 +94,15 @@ export class RopeRenderer {
     this.ctx.lineWidth = 3;
     this.ctx.beginPath();
     this.ctx.moveTo(bowlPos.x, bowlPos.y);
-    for (let i = 0; i < pivots.length; i++) {
-      const p = pivots[i];
-      this.ctx.lineTo(p.x, p.y);
-    }
+    for (const p of pivots) this.ctx.lineTo(p.x, p.y);
     this.ctx.lineTo(anchor.x, anchor.y);
     this.ctx.stroke();
 
     this.ctx.fillStyle = 'rgba(0, 255, 255, 0.8)';
-    this.ctx.strokeStyle = '#002020';
-    this.ctx.lineWidth = 1;
     this.ctx.font = '10px monospace';
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'middle';
-
-    for (let i = 0; i < pivots.length; i++) {
-      const p = pivots[i];
+    pivots.forEach((p, i) => {
       this.ctx.beginPath();
       this.ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
       this.ctx.fill();
@@ -137,36 +110,7 @@ export class RopeRenderer {
       this.ctx.fillStyle = '#001010';
       this.ctx.fillText(String(i + 1), p.x, p.y);
       this.ctx.fillStyle = 'rgba(0, 255, 255, 0.8)';
-    }
-
-    this.ctx.restore();
-  }
-
-  renderReticle(fishbowl, localAngle, camera) {
-    const distance = CONTROLS.RETICLE_DISTANCE;
-    const worldAngle = fishbowl.facingRight ? localAngle : Math.PI - localAngle;
-    
-    const reticleX = fishbowl.position.x + Math.cos(worldAngle) * distance;
-    const reticleY = fishbowl.position.y + Math.sin(worldAngle) * distance;
-    
-    this.ctx.save();
-    if (camera) {
-      this.ctx.translate(-camera.position.x, -camera.position.y);
-    }
-
-    this.ctx.strokeStyle = RENDERING.RETICLE_COLOR;
-    this.ctx.lineWidth = 2;
-    this.ctx.beginPath();
-    this.ctx.arc(reticleX, reticleY, 8, 0, Math.PI * 2);
-    this.ctx.stroke();
-    
-    this.ctx.beginPath();
-    this.ctx.moveTo(reticleX - 12, reticleY);
-    this.ctx.lineTo(reticleX + 12, reticleY);
-    this.ctx.moveTo(reticleX, reticleY - 12);
-    this.ctx.lineTo(reticleX, reticleY + 12);
-    this.ctx.stroke();
-    
+    });
     this.ctx.restore();
   }
 }
