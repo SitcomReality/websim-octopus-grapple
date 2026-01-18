@@ -37,8 +37,16 @@ export class RopeSolver {
     // For aggregate diagnostic report if useful
     let diagnosticTriggered = false;
     let diagnosticData = null;
+    let skipCount = 0;
+    let finalIter = 0;
 
     for (let iter = 0; iter < maxIterations; iter++) {
+      finalIter = iter;
+      if (iter === maxIterations - 1) {
+        diagnosticTriggered = true;
+        diagnosticData = { iter, type: 'MAX_ITERS' };
+      }
+
       const capsuleHit = collisionMesh.intersectCapsule(currentStart, target, ropeRadius, false);
       const segmentHit = collisionMesh.intersectSegment(currentStart, target, false);
       
@@ -64,18 +72,24 @@ export class RopeSolver {
         const distSq = dxLast * dxLast + dyLast * dyLast;
         normalDot = hit.edge.normal.x * last.normal.x + hit.edge.normal.y * last.normal.y;
 
-        // If hitting the same spot/face, skip forward to avoid infinite loop
-        if (distSq < MIN_PIVOT_DIST_SQ || (normalDot > 0.999 && distSq < 100)) {
+        if (distSq < MIN_PIVOT_DIST_SQ && normalDot > 0.99) {
+          skipCount++;
           const castDir = target.subtract(currentStart).normalize();
           currentStart = currentStart.add(castDir.multiply(5.0));
-          consecutiveGrazes++;
-          if (isDebugging && consecutiveGrazes > 5) {
-            diagnosticTriggered = true;
-            diagnosticData = { iter, type: 'SAME_FACE_STUCK', distSq: distSq.toFixed(2), dot: normalDot.toFixed(3) };
-          }
           continue; 
         }
-        consecutiveGrazes = 0;
+
+        if (normalDot > 0.99) {
+          pivots.pop();
+          consecutiveGrazes++;
+          // (d) Grazing + boost growing
+          if (isDebugging && consecutiveGrazes > 4) {
+            diagnosticTriggered = true;
+            diagnosticData = { iter, type: 'GRAZING_LOOP', dot: normalDot, boost: consecutiveGrazes };
+          }
+        } else {
+          consecutiveGrazes = 0;
+        }
       } else {
         consecutiveGrazes = 0;
       }
@@ -113,17 +127,21 @@ export class RopeSolver {
       if (moveDx * moveDx + moveDy * moveDy < 1e-6) break;
     }
 
-    // Enhanced diagnostic logging for solver failure or instability
+    // (a) Performance and diagnostic summary
     if (isDebugging) {
-      const iterLimitReached = (pivots.length >= maxIterations - 1);
-      if (diagnosticTriggered || iterLimitReached) {
-        console.warn('[ROPEDEBUG-SOLVER]', {
-          type: iterLimitReached ? 'MAX_ITERS_REACHED' : diagnosticData?.type,
-          pivots: pivots.length,
-          data: diagnosticData,
-          bowl: `${bowlPos.x.toFixed(1)},${bowlPos.y.toFixed(1)}`,
-          anchor: `${target.x.toFixed(1)},${target.y.toFixed(1)}`
-        });
+      const summary = {
+        pivots: pivots.length,
+        iters: finalIter + 1,
+        skips: skipCount,
+        bowl: `${bowlPos.x.toFixed(1)},${bowlPos.y.toFixed(1)}`,
+        diag: diagnosticData ? diagnosticData.type : 'OK'
+      };
+
+      // If anything weird happened, use warn to stand out
+      if (diagnosticTriggered || skipCount > 5) {
+        console.warn('[ROPEDEBUG-SOLVER]', summary);
+      } else {
+        console.log('[ROPEDEBUG-SOLVER]', summary);
       }
     }
 

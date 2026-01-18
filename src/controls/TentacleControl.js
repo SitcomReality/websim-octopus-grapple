@@ -57,9 +57,8 @@ export class TentacleControl {
     const lengthDiff = currentTotalLength - tentacle.targetLength;
     let springMagnitude = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS * 100;
     
-    // Clamp the spring force to prevent physics explosions when wrapping.
-    // Lowered slightly to reduce tunneling risks during high-tension wraps.
-    const maxForce = 22000; 
+    // Clamp the spring force to prevent physics explosions when wrapping
+    const maxForce = 35000; 
     springMagnitude = Math.max(-maxForce, Math.min(maxForce, springMagnitude));
     
     const springForce = ropeDir.multiply(springMagnitude);
@@ -80,38 +79,32 @@ export class TentacleControl {
       let shouldLogPhysics = false;
       const absRad = Math.abs(radialVel);
       const absSpring = Math.abs(springMagnitude);
-      const stretchRatio = currentTotalLength / (tentacle.targetLength || 1);
 
-      // Log if pivot count changed (path instability)
-      const pivotChange = tentacle.prevPivotCount !== (tentacle.wrapPoints?.length || 0);
-      
       // (b) Sudden sign flips in radial velocity
-      if (Math.sign(tentacle.prevRadialVel) !== Math.sign(radialVel) && absRad > 200) {
+      if (Math.sign(tentacle.prevRadialVel) !== Math.sign(radialVel) && absRad > 150) {
         shouldLogPhysics = true;
       }
 
       // (c) Spring magnitude sign change or sudden spike
-      if (Math.sign(tentacle.prevSpringMag) !== Math.sign(springMagnitude) && absSpring > 10000) {
+      if (Math.sign(tentacle.prevSpringMag) !== Math.sign(springMagnitude) && absSpring > 2 * Math.abs(tentacle.prevSpringMag)) {
         shouldLogPhysics = true;
       }
 
       // (f) Length overstretch
-      if (stretchRatio > 1.3 || stretchRatio < 0.7) {
+      if (currentTotalLength / (tentacle.targetLength || 1) > 1.4) {
         shouldLogPhysics = true;
       }
 
-      if (shouldLogPhysics || pivotChange) {
+      if (shouldLogPhysics) {
         console.warn('[ROPEDEBUG-PHYSICS]', {
           radialVel: radialVel.toFixed(2),
+          prevRadialVel: tentacle.prevRadialVel.toFixed(2),
           springMag: springMagnitude.toFixed(2),
-          stretch: stretchRatio.toFixed(2),
-          pivots: `${tentacle.prevPivotCount} -> ${tentacle.wrapPoints?.length || 0}`
+          prevSpringMag: tentacle.prevSpringMag.toFixed(2),
+          stretchRatio: (currentTotalLength / (tentacle.targetLength || 1)).toFixed(2)
         });
       }
     }
-
-    // Update persistent physics state
-    tentacle.prevPivotCount = tentacle.wrapPoints?.length || 0;
 
     // Update persistent physics state
     tentacle.prevRadialVel = radialVel;
