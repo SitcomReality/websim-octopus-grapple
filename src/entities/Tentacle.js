@@ -1,39 +1,32 @@
 import { Vector2D } from '../utils/Vector2D.js';
 import { TENTACLE } from '../utils/constants.js';
-import { RopeSolver } from '../systems/RopeSolver.js';
 
 export class Tentacle {
   constructor() {
     this.isActive = false;
     this.isAttached = false;
 
-    // Anchor where the tentacle first sticks to terrain
+    // Static terrain anchor where the rope first sticks.
     this.attachPoint = null;
-    // Working anchor for wrapping logic (same as attachPoint but kept separately for clarity)
-    this.anchorPoint = null;
 
-    // Intermediate wrap points between the fishbowl and the final anchor
+    // Chain of rope vertices from anchor to bowl.
+    // points[0] is always the anchor; points[points.length - 1] is the bowl.
+    this.points = [];
+
+    // Rest (desired) rope length; enforced geometrically each tick.
+    this.restLength = 0;
+
+    // For rendering backward-compatibility
+    this.anchorPoint = null;
     this.wrapPoints = [];
 
+    // Flight state (before attachment)
     this.currentLength = 0;
-    this.targetLength = 0;
     this.launchAngle = 0;
-    this.position = new Vector2D(0, 0); // For rendering during flight
+    this.position = new Vector2D(0, 0); // tip while flying
 
-    // Debug: last rope solver input/output for visualization
-    this.lastSolveDebug = null;
-
-    // Debug: last spring calculation from TentacleControl
-    this.lastSpringDebug = null;
-
-    // Persistent state for physics-based logging
-    this.prevRadialVel = 0;
-    this.prevSpringMag = 0;
-    this.prevPivotCount = 0;
-
-    // Short-lived stabilization window after big wrap topology changes
-    // (used to soften forces and clamp radial velocity while pivots settle)
-    this.stabilizeFrames = 0;
+    // Simple flags
+    this.isSlippery = false;
   }
 
   launch(from, angle, maxLength) {
@@ -42,28 +35,32 @@ export class Tentacle {
     this.position = from.clone();
     this.launchAngle = angle;
     this.currentLength = 0;
-    this.targetLength = maxLength;
-    this.wrapPoints = [];
+    this.restLength = maxLength;
+    this.points = [];
     this.attachPoint = null;
     this.anchorPoint = null;
+    this.wrapPoints = [];
   }
 
   attach(point, fishbowlPos, facingAtAttach = true, isSlippery = false) {
     this.isAttached = true;
     this.isActive = true;
 
-    // Final terrain anchor
     this.attachPoint = point.clone();
-    this.anchorPoint = point.clone();
-
-    // Reset any previous wrapping state
-    this.wrapPoints = [];
-
-    // Re-calculate length based on the actual hit point to prevent cable "slack" jumping
-    this.currentLength = fishbowlPos.distance(this.attachPoint);
-    this.targetLength = this.currentLength;
-    this.attachedFacing = !!facingAtAttach;
+    this.anchorPoint = this.attachPoint.clone();
     this.isSlippery = isSlippery;
+
+    // Initialize rope as a simple two-point chain: anchor -> bowl
+    this.points = [
+      this.attachPoint.clone(),
+      fishbowlPos.clone()
+    ];
+
+    // Rest length is the current straight-line distance
+    this.restLength = fishbowlPos.distance(this.attachPoint);
+
+    // For rendering, wrap points are all internal vertices (currently none)
+    this.wrapPoints = [];
   }
 
   detach() {
@@ -71,6 +68,7 @@ export class Tentacle {
     this.isAttached = false;
     this.attachPoint = null;
     this.anchorPoint = null;
+    this.points = [];
     this.wrapPoints = [];
   }
 
@@ -84,105 +82,194 @@ export class Tentacle {
     );
     this.position = fishbowlPos.add(direction.multiply(this.currentLength));
 
-    if (this.currentLength >= this.targetLength) {
+    if (this.currentLength >= this.restLength) {
       this.detach();
       return false;
     }
     return true;
   }
 
-  // Returns the current dynamic anchor used for physics (nearest wrap point or the base anchor)
+  /**
+   * Effective attach point used for swing math: the vertex just before the bowl.
+   */
   getEffectiveAttachPoint() {
-    if (!this.attachPoint) return null;
-    if (this.wrapPoints.length > 0) {
-      // wrapPoints are ordered from near-bowl to near-anchor
-      // The bowl swings from the nearest pivot point encountered by the rope.
-      return this.wrapPoints[0];
-    }
-    return this.attachPoint;
+    if (!this.isAttached || this.points.length < 2) return null;
+    // Second-to-last vertex is the pivot the bowl actually hangs from.
+    return this.points[this.points.length - 2];
   }
 
-  // Mesh-based wrapping: recompute rope pivots every frame using TerrainCollisionMesh.
-  updateWrapping(collisionMesh, fishbowlPos, isLoggingEnabled = false) {
-    if (!this.isAttached || !this.attachPoint) return;
-    if (!collisionMesh) return;
+  /**
+   * Simple rope simulation and constraint step:
+   *  - Keep last point locked to the bowl.
+   *  - Raycast each segment against terrain; insert a pivot on hit.
+   *  - Enforce total rope length by directly adjusting the bowl position.
+   *  - Apply a small damping to bowl velocity.
+   */
+  updateWrapping(collisionMesh, fishbowl, input, dt) {
+    if (!this.isAttached || !collisionMesh || !this.attachPoint) return;
 
-    const previousPivotCount = this.wrapPoints ? this.wrapPoints.length : 0;
-
-    // Always solve from the fishbowl to the original terrain attachment point.
-    // This allows the rope to wrap and unwrap dynamically without losing the original stick point.
-    const pivots = RopeSolver.solvePath(
-      fishbowlPos,
-      this.attachPoint,
-      collisionMesh,
-      64,
-      isLoggingEnabled
-    );
-
-    // RopeSolver returns plain objects with x/y; convert to Vector2D for consistency
-    this.wrapPoints = pivots.map(p => new Vector2D(p.x, p.y));
-
-    const newPivotCount = this.wrapPoints.length;
-    this.prevPivotCount = newPivotCount;
-
-    // If the number of pivots changes (wrapping/unwrapping happens),
-    // enable a short stabilization window so forces are softened while geometry settles.
-    if (newPivotCount !== previousPivotCount) {
-      this.stabilizeFrames = 10;
+    // Ensure chain is at least anchor -> bowl.
+    if (this.points.length < 2) {
+      this.points = [
+        this.attachPoint.clone(),
+        fishbowl.position.clone()
+      ];
     }
 
-    // Ensure anchorPoint matches the permanent attachment for rendering
-    this.anchorPoint = this.attachPoint;
+    // --- 1. Sync last vertex to bowl position ---
+    this.points[this.points.length - 1] = fishbowl.position.clone();
 
-    // Store debug info for renderer to visualize the solver state
-    this.lastSolveDebug = {
-      bowlPos: fishbowlPos.clone(),
-      anchor: this.attachPoint.clone(),
-      pivots: this.wrapPoints.map(p => ({ x: p.x, y: p.y }))
-    };
+    // --- 2. Length adjustments from input (contract/extend) ---
+    if (input.isUp()) {
+      this.restLength = Math.max(
+        TENTACLE.MIN_LENGTH,
+        this.restLength - TENTACLE.CONTRACT_SPEED * dt
+      );
+    } else if (input.isDown()) {
+      this.restLength = Math.min(
+        TENTACLE.MAX_LENGTH,
+        this.restLength + TENTACLE.EXTEND_SPEED * dt
+      );
+    }
+
+    // Slippery edges allow slow automatic extension
+    if (this.isSlippery) {
+      this.restLength = Math.min(
+        TENTACLE.MAX_LENGTH,
+        this.restLength + TENTACLE.SLIP_SPEED * dt
+      );
+    }
+
+    // --- 3. Per-segment collision: insert pivots when crossing terrain ---
+    // We only insert at most one new pivot per frame to stay cheap and stable.
+    const MAX_POINTS = 12;
+    let insertedPivot = false;
+
+    for (let i = 0; i < this.points.length - 1 && !insertedPivot; i++) {
+      const a = this.points[i];
+      const b = this.points[i + 1];
+
+      const hit = collisionMesh.intersectSegment(a, b, true);
+      if (hit && hit.hit && hit.point && hit.edge) {
+        if (this.points.length >= MAX_POINTS) {
+          break;
+        }
+
+        // Nudge the pivot slightly outward along the surface normal to avoid embedding.
+        const normal = hit.edge.normal;
+        const nudge = normal.multiply(4.0);
+        const pivotPos = new Vector2D(
+          hit.point.x + nudge.x,
+          hit.point.y + nudge.y
+        );
+
+        this.points.splice(i + 1, 0, pivotPos);
+        insertedPivot = true;
+      }
+    }
+
+    // --- 4. Simple "unwrap": remove nearly straight pivots ---
+    // If three consecutive points are almost collinear, drop the middle one.
+    const ANGLE_EPS = Math.cos(15 * Math.PI / 180); // 15 degrees
+    for (let i = 1; i < this.points.length - 1; ) {
+      const prev = this.points[i - 1];
+      const mid = this.points[i];
+      const next = this.points[i + 1];
+
+      const v1 = prev.subtract(mid);
+      const v2 = next.subtract(mid);
+      const len1 = v1.magnitude();
+      const len2 = v2.magnitude();
+
+      if (len1 > 0 && len2 > 0) {
+        const dot = (v1.x * v2.x + v1.y * v2.y) / (len1 * len2);
+        if (dot < -ANGLE_EPS) {
+          // Path is almost straight through mid; remove it.
+          this.points.splice(i, 1);
+          continue;
+        }
+      }
+      i++;
+    }
+
+    // --- 5. Enforce rope length by directly adjusting bowl position ---
+    const totalLength = this._computeTotalLength();
+    if (totalLength > 0) {
+      const excess = totalLength - this.restLength;
+
+      if (Math.abs(excess) > 0.5) {
+        // Move the bowl along the last segment to satisfy length.
+        const prev = this.points[this.points.length - 2];
+        const currentEnd = this.points[this.points.length - 1];
+        const segVec = currentEnd.subtract(prev);
+        const segLen = segVec.magnitude() || 1;
+        const available = segLen;
+
+        // Clamp correction to at most the final segment length.
+        const correction = Math.max(-available, Math.min(available, excess));
+        const dir = segVec.divide(segLen);
+
+        // Move bowl opposite the direction of excess length.
+        const newEnd = new Vector2D(
+          currentEnd.x - dir.x * correction,
+          currentEnd.y - dir.y * correction
+        );
+
+        // Apply to bowl position.
+        const delta = newEnd.subtract(fishbowl.position);
+        fishbowl.position = newEnd;
+
+        // Remove velocity component along the correction vector (simple damping).
+        const velAlong = fishbowl.velocity.dot(dir);
+        const velCorrection = dir.multiply(velAlong * 0.8);
+        fishbowl.velocity = fishbowl.velocity.subtract(velCorrection);
+      }
+    }
+
+    // Global positional damping for bowl while attached (k ≈ 0.25).
+    fishbowl.velocity = fishbowl.velocity.multiply(0.75);
+
+    // Keep last point synced after corrections.
+    this.points[this.points.length - 1] = fishbowl.position.clone();
+
+    // Update compatibility fields for rendering
+    this.anchorPoint = this.points[0].clone();
+    if (this.points.length > 2) {
+      // Internal vertices as wrap points for renderer/debug overlay.
+      this.wrapPoints = this.points.slice(1, this.points.length - 1).map(p => p.clone());
+    } else {
+      this.wrapPoints = [];
+    }
+
+    // No solver debug in the simplified system.
+    this.lastSolveDebug = null;
   }
 
-  contractTentacle(dt) {
-    if (!this.isAttached) return;
-    this.targetLength = Math.max(
-      TENTACLE.MIN_LENGTH,
-      this.targetLength - TENTACLE.CONTRACT_SPEED * dt
-    );
-  }
-
-  extendTentacle(dt) {
-    if (!this.isAttached) return;
-    this.targetLength = Math.min(
-      TENTACLE.MAX_LENGTH,
-      this.targetLength + TENTACLE.EXTEND_SPEED * dt
-    );
+  _computeTotalLength() {
+    if (this.points.length < 2) return 0;
+    let total = 0;
+    for (let i = 0; i < this.points.length - 1; i++) {
+      total += this.points[i].distance(this.points[i + 1]);
+    }
+    return total;
   }
 
   getCurrentLength(fishbowlPos) {
-    if (!this.isAttached) return 0;
-    const anchor = this.getEffectiveAttachPoint();
-    if (!anchor) return 0;
-    return fishbowlPos.distance(anchor);
+    if (!this.isAttached || this.points.length < 2) return 0;
+    const attach = this.getEffectiveAttachPoint();
+    if (!attach) return 0;
+    return fishbowlPos.distance(attach);
   }
 
-  getTotalLength(fishbowlPos) {
-    if (!this.isAttached || !this.attachPoint) return 0;
-    let total = 0;
-    let prev = fishbowlPos;
-    // Sum segments: Bowl -> P0 -> P1 -> ... -> AttachPoint
-    for (let i = 0; i < this.wrapPoints.length; i++) {
-      total += prev.distance(this.wrapPoints[i]);
-      prev = this.wrapPoints[i];
-    }
-    total += prev.distance(this.attachPoint);
-    return total;
+  getTotalLength() {
+    return this._computeTotalLength();
   }
 
   getAngle(fishbowlPos) {
     if (!this.isAttached) return 0;
-    const anchor = this.getEffectiveAttachPoint();
-    if (!anchor) return 0;
-    const delta = fishbowlPos.subtract(anchor);
+    const attach = this.getEffectiveAttachPoint();
+    if (!attach) return 0;
+    const delta = fishbowlPos.subtract(attach);
     return Math.atan2(delta.y, delta.x);
   }
 }

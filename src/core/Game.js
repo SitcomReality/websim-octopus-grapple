@@ -199,12 +199,15 @@ export class Game {
       this.fishbowl.angularVelocity *= 0.98;
     }
 
-    // --- WRAPPING UPDATE (PRE-PHYSICS) ---
-    // Update terrain wrapping/unwrapping along the rope BEFORE forces are applied.
-    // This makes the rope much more responsive and stable.
+    // --- ROPE UPDATE (GEOMETRIC CONSTRAINT) ---
+    // Update the rope vertex chain and enforce its length/terrain constraints.
     if (this.tentacle.isAttached) {
-      const isLoggingEnabled = this.input.isPressed('f');
-      this.tentacle.updateWrapping(this.level.terrain.collisionMesh, this.fishbowl.position, isLoggingEnabled);
+      this.tentacle.updateWrapping(
+        this.level.terrain.collisionMesh,
+        this.fishbowl,
+        this.input,
+        scaledDt
+      );
     }
 
     // Update physics
