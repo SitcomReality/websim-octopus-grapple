@@ -205,22 +205,25 @@ export class LevelEditor {
     const playBtn = document.getElementById('play-level-btn');
     if (playBtn) {
       playBtn.addEventListener('click', () => {
-        // Prevent further editing immediately so clicks during the transition
-        // won't modify the level while the game launches.
+        // Mark that we're entering play so editor input is logically disabled
         this.isInPlay = true;
-        // Make the editor UI non-interactive to give visual feedback and avoid accidental edits.
-        const ui = document.getElementById('editor-ui');
-        if (ui) ui.style.pointerEvents = 'none';
 
+        // Autosave current state before launching.
         this.saveState();
+
+        // Remove the editor UI element from the DOM so it cannot linger as a stale overlay
+        // (which can block or interfere with future editor instances).
+        const ui = document.getElementById('editor-ui');
+        if (ui) ui.remove();
+
         if (this.onPlay) {
           try {
             this.onPlay(this.level.toJSON());
           } catch (e) {
             console.error('Play callback failed', e);
-            // Re-enable editing if the play callback failed
+            // If launching failed, restore editor usability by recreating the UI.
             this.isInPlay = false;
-            if (ui) ui.style.pointerEvents = 'all';
+            this.setupUI();
           }
         }
       });
