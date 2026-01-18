@@ -56,6 +56,7 @@ export class RopeSolver {
     const pivots = []; // Each element: { x, y, normal: {x, y} }
     let currentStart = bowlPos;
     const target = baseAnchor;
+    let consecutiveGrazes = 0;
 
     if (shouldLog) {
       console.groupCollapsed && console.groupCollapsed('[RopeSolver] solvePath start');
@@ -102,6 +103,7 @@ export class RopeSolver {
 
       // Deduplicate pivots: don't add if we're effectively on top of the last pivot 
       // AND hitting the same surface. Corners (different normals) are distinct pivots.
+      let isGraze = false;
       if (pivots.length > 0) {
         const last = pivots[pivots.length - 1];
         const dxLast = pivotPoint.x - last.x;
@@ -119,6 +121,22 @@ export class RopeSolver {
           currentStart = currentStart.add(castDir.multiply(5.0)); // Increased nudge to clear grazing edge
           continue; 
         }
+
+        // GRAZE DETECTION:
+        // If we hit the same continuous surface (normal matches) but moved further along,
+        // we replace the previous pivot with this one to "slide" along the wall
+        // instead of creating a chain of tiny segments.
+        if (normalDot > 0.99) {
+          isGraze = true;
+          if (shouldLog) console.log(`  Grazing same surface (dot=${fmtNum(normalDot)}), sliding pivot forward...`);
+          // Remove the previous pivot so we can replace it with the new one
+          pivots.pop();
+          consecutiveGrazes++;
+        } else {
+          consecutiveGrazes = 0;
+        }
+      } else {
+        consecutiveGrazes = 0;
       }
 
       // Progress guard: if we keep hitting almost immediately after start, nudge forward.
@@ -158,12 +176,16 @@ export class RopeSolver {
       const tangentSide = tangent.dot(castDir) > 0 ? 1 : -1;
       const walkDir = tangent.multiply(tangentSide);
 
+      // Dynamic advance: if we are grazing, step forward much faster to find the corner
+      const grazeBoost = consecutiveGrazes > 0 ? (consecutiveGrazes * 4.0) : 0;
+      const totalTangentAdvance = (EPS_ADVANCE * 0.5) + grazeBoost;
+
       currentStart = pivotPoint
         .add(hit.edge.normal.multiply(EPS_ADVANCE))
-        .add(walkDir.multiply(EPS_ADVANCE * 0.5)); // Add tangential walk component
+        .add(walkDir.multiply(totalTangentAdvance)); // Add tangential walk component
 
       if (shouldLog) {
-        console.log(`  Advanced start to ${fmtVec(currentStart)} using edge normal ${fmtVec(hit.edge.normal)} EPS_ADVANCE ${fmtNum(EPS_ADVANCE)}`);
+        console.log(`  Advanced start to ${fmtVec(currentStart)} using edge normal ${fmtVec(hit.edge.normal)} EPS_ADVANCE ${fmtNum(EPS_ADVANCE)} + Boost ${fmtNum(grazeBoost)}`);
       }
 
       // Safety: if we somehow didn't move meaningfully, bail to avoid infinite loops.
