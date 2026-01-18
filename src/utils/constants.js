@@ -65,7 +65,7 @@ export const RENDERING = {
 
 export const COLLISION = {
   TERRAIN_CELL_SIZE: 40,
-  BOUNCE_DAMPING: 0.6,
+  BOUNCE_DAMPING: 0.85,
   INFLATION_RADIUS: 6,
 };
 

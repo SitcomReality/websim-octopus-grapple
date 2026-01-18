@@ -58,11 +58,29 @@ export class CollisionDetector {
 
         // Reflect velocity along the normal
         const dot = fishbowl.velocity.dot(deepestCollision.normal);
-        if (dot < 0) {
+        // Only reflect if hitting with enough speed to avoid micro-bounce jitter
+        if (dot < -5) {
+          const impactSpeed = -dot;
+          
+          // Boost bounciness for high-speed impacts to create a "yeet" effect.
+          // We use a super-elastic coefficient (> 1.0) at high speeds for extra juice.
+          let effectiveRestitution = COLLISION.BOUNCE_DAMPING;
+          if (impactSpeed > 500) {
+            effectiveRestitution = Math.min(1.15, effectiveRestitution + 0.3);
+          }
+
           const response = deepestCollision.normal.multiply(
-            -dot * (1 + COLLISION.BOUNCE_DAMPING)
+            impactSpeed * (1 + effectiveRestitution)
           );
           fishbowl.velocity = fishbowl.velocity.add(response);
+
+          // Safety: Clamp the resulting velocity to prevent physics explosions,
+          // particularly when the fishbowl is squeezed between a wall and a short rope.
+          const maxSpeed = 3000;
+          const currentSpeed = fishbowl.velocity.magnitude();
+          if (currentSpeed > maxSpeed) {
+            fishbowl.velocity = fishbowl.velocity.multiply(maxSpeed / currentSpeed);
+          }
         }
 
         // Grounding check purely from mesh normals
