@@ -19,7 +19,7 @@ export class RopeSolver {
    * @param {number} maxIterations
    * @returns {{x:number,y:number}[]} pivots from near-bowl to near-anchor
    */
-  static solvePath(bowlPos, baseAnchor, collisionMesh, maxIterations = 20, isLoggingEnabled = false) {
+  static solvePath(bowlPos, baseAnchor, collisionMesh, maxIterations = 64, isLoggingEnabled = false) {
     const shouldLog = DEBUG.ROPE_VERBOSE && isLoggingEnabled;
 
     if (!collisionMesh || !collisionMesh.edges || collisionMesh.edges.length === 0) {

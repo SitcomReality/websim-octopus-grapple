@@ -98,7 +98,7 @@ export class Tentacle {
     if (!this.isAttached || !this.anchorPoint) return;
     if (!collisionMesh) return;
 
-    const pivots = RopeSolver.solvePath(fishbowlPos, this.anchorPoint, collisionMesh, 20, isLoggingEnabled);
+    const pivots = RopeSolver.solvePath(fishbowlPos, this.anchorPoint, collisionMesh, 64, isLoggingEnabled);
     // RopeSolver returns plain objects with x/y; convert to Vector2D for consistency
     this.wrapPoints = pivots.map(p => new Vector2D(p.x, p.y));
 
