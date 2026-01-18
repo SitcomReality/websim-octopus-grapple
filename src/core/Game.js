@@ -199,18 +199,7 @@ export class Game {
       this.fishbowl.angularVelocity *= 0.98;
     }
 
-    // --- ROPE UPDATE (GEOMETRIC CONSTRAINT) ---
-    // Update the rope vertex chain and enforce its length/terrain constraints.
-    if (this.tentacle.isAttached) {
-      this.tentacle.updateWrapping(
-        this.level.terrain.collisionMesh,
-        this.fishbowl,
-        this.input,
-        scaledDt
-      );
-    }
-
-    // Update physics
+    // Update physics (tilt logic)
     this.fishbowl.update(scaledDt);
 
     // Collect fragments
@@ -219,7 +208,21 @@ export class Game {
         this.activeKeyFragments.splice(i, 1);
       }
     }
+
+    // Integrate linear movement first, so the rope constraint can correct the new position
     this.physics.integrateVelocity(this.fishbowl, scaledDt);
+
+    // --- ROPE UPDATE (GEOMETRIC CONSTRAINT) ---
+    // Update the rope vertex chain and enforce its length/terrain constraints.
+    // This now runs AFTER integration to ensure the bowl is pulled back to the constraint.
+    if (this.tentacle.isAttached) {
+      this.tentacle.updateWrapping(
+        this.level.terrain.collisionMesh,
+        this.fishbowl,
+        this.input,
+        scaledDt
+      );
+    }
     this.physics.integrateAngularVelocity(this.fishbowl, scaledDt);
 
     // Collision detection

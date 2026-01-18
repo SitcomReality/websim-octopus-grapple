@@ -8,7 +8,7 @@ export const PHYSICS = {
   JUMP_FORCE: 350,          // Strength of ground jump
   
   // SWING PHYSICS
-  SWING_TORQUE: 22000,           // Power of lateral swinging via A/D keys (Increased for punchier control)
+  SWING_TORQUE: 60000,           // Significantly increased for the new tangential linear control
   SWING_TANGENTIAL_FORCE: 0.35,  // How much swing rotation "pushes" the fishbowl linearly
   SWING_STIFFNESS: 40.0,         // Increased for tauter, more responsive rope
   SWING_RADIAL_DAMPING: 1.5,     // High damping to eliminate bounce while maintaining responsiveness

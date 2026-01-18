@@ -219,15 +219,15 @@ export class Tentacle {
         const delta = newEnd.subtract(fishbowl.position);
         fishbowl.position = newEnd;
 
-        // Remove velocity component along the correction vector (simple damping).
+        // Remove velocity component along the rope direction (damp radial bounce).
+        // This keeps the swing stable without killing tangential momentum.
         const velAlong = fishbowl.velocity.dot(dir);
-        const velCorrection = dir.multiply(velAlong * 0.8);
-        fishbowl.velocity = fishbowl.velocity.subtract(velCorrection);
+        if (velAlong > 0) { // Only damp if moving away
+            const velCorrection = dir.multiply(velAlong * 0.95);
+            fishbowl.velocity = fishbowl.velocity.subtract(velCorrection);
+        }
       }
     }
-
-    // Global positional damping for bowl while attached (k ≈ 0.25).
-    fishbowl.velocity = fishbowl.velocity.multiply(0.75);
 
     // Keep last point synced after corrections.
     this.points[this.points.length - 1] = fishbowl.position.clone();

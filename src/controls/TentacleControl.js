@@ -10,15 +10,29 @@ export class TentacleControl {
   static apply(fishbowl, tentacle, input, dt) {
     if (!tentacle.isAttached) return;
 
-    const segmentLength = tentacle.getCurrentLength(fishbowl.position);
-    const effectiveLengthForTorque = Math.max(20, segmentLength || 20);
+    const anchor = tentacle.getEffectiveAttachPoint();
+    if (!anchor) return;
 
-    if (input.isLeft()) {
-      fishbowl.angularVelocity += PHYSICS.SWING_TORQUE * dt / effectiveLengthForTorque;
-    }
-    if (input.isRight()) {
-      fishbowl.angularVelocity -= PHYSICS.SWING_TORQUE * dt / effectiveLengthForTorque;
-    }
+    // Vector from pivot to bowl
+    const toBowl = fishbowl.position.subtract(anchor);
+    const dist = toBowl.magnitude();
+    if (dist < 1) return;
+
+    // Find the tangent vector for the current swing arc
+    const normal = toBowl.divide(dist);
+    const tangent = new Vector2D(-normal.y, normal.x);
+
+    let forceMag = 0;
+    if (input.isLeft()) forceMag -= PHYSICS.SWING_TORQUE;
+    if (input.isRight()) forceMag += PHYSICS.SWING_TORQUE;
+
+    // Apply tangential acceleration to linear velocity
+    // We scale by 1/dist to simulate torque (longer rope = harder to swing)
+    const accel = tangent.multiply(forceMag * dt / dist);
+    fishbowl.velocity = fishbowl.velocity.add(accel);
+    
+    // Also apply a small visual tilt based on swing input
+    fishbowl.angularVelocity -= forceMag * 0.0005 * dt;
   }
 
   static disconnect(fishbowl, tentacle, catapult = true) {
