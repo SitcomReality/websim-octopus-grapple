@@ -45,20 +45,33 @@ export class TentacleControl {
     const radialVel = fishbowl.velocity.dot(ropeDir);
 
     // Apply Radial Damping (to stop bounciness/elasticity)
-    // Damping is applied more aggressively to give it a rigid 'tube' feel
-    const dampingForce = ropeDir.multiply(-radialVel * PHYSICS.SWING_RADIAL_DAMPING);
+    // Increase damping when wrapped to prevent the bouncing/glitching seen in logs
+    let radialDamping = PHYSICS.SWING_RADIAL_DAMPING;
+    const wrapCount = tentacle.wrapPoints ? tentacle.wrapPoints.length : 0;
+    if (wrapCount > 0) {
+      // Extra damping when wrapped: each pivot adds 30% more damping
+      radialDamping *= (1 + wrapCount * 0.3);
+    }
+    const dampingForce = ropeDir.multiply(-radialVel * radialDamping);
     fishbowl.velocity = fishbowl.velocity.add(dampingForce);
 
     // Apply spring force (restoration to target length)
-    // Important: we use the total rope length (including all wraps) to compare against 
-    // targetLength. This prevents the "explosive push" that occurred when wrapping, 
-    // where the physics engine previously thought the rope had suddenly become 
-    // very slack because the last segment was much shorter than the total target.
-    const lengthDiff = currentTotalLength - tentacle.targetLength;
+    // CRITICAL FIX: Use currentSegmentLength (bowl to effective pivot) instead of total wrapped length.
+    // When wrapping, the total length includes all pivots and can be much larger than targetLength,
+    // creating massive forces that push the fishbowl through terrain.
+    const lengthDiff = currentSegmentLength - tentacle.targetLength;
     let springMagnitude = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS * 100;
     
-    // Clamp the spring force to prevent physics explosions when wrapping
-    const maxForce = 35000; 
+    // Wrap-aware damping: reduce spring force when heavily wrapped to prevent oscillation
+    const wrapCount = tentacle.wrapPoints ? tentacle.wrapPoints.length : 0;
+    if (wrapCount > 0) {
+      // Each wrap point reduces spring force by 15%
+      const wrapDamping = Math.pow(0.85, wrapCount);
+      springMagnitude *= wrapDamping;
+    }
+    
+    // Much lower force cap to prevent terrain clipping - the old value of 35000 was way too high
+    const maxForce = 2500; 
     springMagnitude = Math.max(-maxForce, Math.min(maxForce, springMagnitude));
     
     const springForce = ropeDir.multiply(springMagnitude);
