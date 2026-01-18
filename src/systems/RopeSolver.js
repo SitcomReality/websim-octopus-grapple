@@ -46,13 +46,13 @@ export class RopeSolver {
     // Treat the rope as a capsule whose radius roughly matches the inflated mesh radius.
     const ropeRadius = COLLISION.INFLATION_RADIUS;
     // How far to push the start point along the edge normal after creating a pivot.
-    // Use a slightly larger advance so we actually clear tight corners.
-    const EPS_ADVANCE = ropeRadius * 1.5; // e.g. 9px for a 6px radius
+    // We want to be far enough to clear the current edge but not so far we jump over nearby geometry.
+    const EPS_ADVANCE = ropeRadius + 1.5; 
     // Thresholds:
-    const PROGRESS_T_EPS = 0.01;          // if hit.t is smaller than this, we're not making real progress
-    const MIN_PIVOT_DIST_SQ = 5 * 5;      // 5px between consecutive pivots
+    const PROGRESS_T_EPS = 0.001;          // Lowered to catch very close corner hits
+    const MIN_PIVOT_DIST_SQ = 1 * 1;      // Lowered significantly to allow tight corner wraps
 
-    const pivots = [];
+    const pivots = []; // Each element: { x, y, normal: {x, y} }
     let currentStart = bowlPos;
     const target = baseAnchor;
 
@@ -99,43 +99,57 @@ export class RopeSolver {
         console.log('[RopeSolver] capsuleHit', { iter, t: fmtNum(hit.t), point: fmtVec(pivotPoint), material: hit.edge.material });
       }
 
-      // Progress guard: if we keep hitting almost immediately after start, we're stuck.
-      if (hit.t < PROGRESS_T_EPS) {
-        if (shouldLog) {
-          console.log(`  Hit t too small (progress guard), breaking. t = ${fmtNum(hit.t)}`);
-        }
-        break;
-      }
-
-      // Deduplicate pivots: don't add if we're effectively on top of the last pivot.
+      // Deduplicate pivots: don't add if we're effectively on top of the last pivot 
+      // AND hitting the same surface. Corners (different normals) are distinct pivots.
       if (pivots.length > 0) {
         const last = pivots[pivots.length - 1];
         const dxLast = pivotPoint.x - last.x;
         const dyLast = pivotPoint.y - last.y;
-        if (dxLast * dxLast + dyLast * dyLast < MIN_PIVOT_DIST_SQ) {
-          if (shouldLog) {
-            console.log(`  Pivot too close to previous (dedup guard), breaking. distSq = ${fmtNum(dxLast * dxLast + dyLast * dyLast)}`);
-          }
-          break;
+        const distSq = dxLast * dxLast + dyLast * dyLast;
+        
+        // Dot product to check if the surface normal is roughly the same
+        const normalDot = hit.edge.normal.x * last.normal.x + hit.edge.normal.y * last.normal.y;
+
+        // If it's a duplicate on the same face, nudge forward and keep looking.
+        if (distSq < MIN_PIVOT_DIST_SQ && normalDot > 0.99) {
+          if (shouldLog) console.log(`  Skipping near-duplicate pivot on same face (distSq=${fmtNum(distSq)}, dot=${fmtNum(normalDot)})`);
+          // Nudge currentStart a bit more along the ray to the target
+          const rayDir = target.subtract(currentStart).normalize();
+          currentStart = currentStart.add(rayDir.multiply(2.0));
+          continue; 
         }
+      }
+
+      // Progress guard: if we keep hitting almost immediately after start, nudge forward.
+      if (hit.t < PROGRESS_T_EPS) {
+        if (shouldLog) console.log(`  Hit t too small (${fmtNum(hit.t)}), nudging start forward to bypass...`);
+        const rayDir = target.subtract(currentStart).normalize();
+        currentStart = currentStart.add(rayDir.multiply(1.0));
+        continue;
       }
 
       // If we're extremely close to the anchor, further wrapping won't help;
       // bail out to avoid creating degenerate pivots.
       const dx = target.x - pivotPoint.x;
       const dy = target.y - pivotPoint.y;
-      if (dx * dx + dy * dy < 1e-3) {
+      if (dx * dx + dy * dy < 1e-2) {
         if (shouldLog) console.log('  Pivot extremely close to anchor, breaking');
         break;
       }
 
       // Record pivot in order from bowl outward toward the anchor.
-      pivots.push({ x: pivotPoint.x, y: pivotPoint.y });
+      // Store the normal so we can compare it in the next iteration's dedup check.
+      pivots.push({ 
+        x: pivotPoint.x, 
+        y: pivotPoint.y, 
+        normal: { x: hit.edge.normal.x, y: hit.edge.normal.y } 
+      });
 
-      // Advance the start point slightly along the edge normal into free space.
-      // The edge normal points toward air by construction, so nudging along it
-      // tends to move us off the blocking corner while clearing the rope radius.
-      currentStart = pivotPoint.add(hit.edge.normal.multiply(EPS_ADVANCE));
+      // Advance the start point along the edge normal into free space.
+      // We also add a small nudge along the direction of the cast to help "turn the corner"
+      // and ensure the next cast starts slightly further along the path.
+      const castDir = target.subtract(currentStart).normalize();
+      currentStart = pivotPoint.add(hit.edge.normal.multiply(EPS_ADVANCE)).add(castDir.multiply(1.0));
 
       if (shouldLog) {
         console.log(`  Advanced start to ${fmtVec(currentStart)} using edge normal ${fmtVec(hit.edge.normal)} EPS_ADVANCE ${fmtNum(EPS_ADVANCE)}`);
