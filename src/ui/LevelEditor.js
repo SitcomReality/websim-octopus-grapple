@@ -25,6 +25,7 @@ export class LevelEditor {
     this.isPanning = false;
     this.lastMouse = { x: 0, y: 0 };
     this.mode = 'terrain'; // 'terrain', 'start', 'finish', 'key'
+    this.isInPlay = false; // When true, editor input is ignored (play mode active)
     
     this.setupUI();
     this.setupMouseHandlers();
@@ -204,12 +205,22 @@ export class LevelEditor {
     const playBtn = document.getElementById('play-level-btn');
     if (playBtn) {
       playBtn.addEventListener('click', () => {
+        // Prevent further editing immediately so clicks during the transition
+        // won't modify the level while the game launches.
+        this.isInPlay = true;
+        // Make the editor UI non-interactive to give visual feedback and avoid accidental edits.
+        const ui = document.getElementById('editor-ui');
+        if (ui) ui.style.pointerEvents = 'none';
+
         this.saveState();
         if (this.onPlay) {
           try {
             this.onPlay(this.level.toJSON());
           } catch (e) {
             console.error('Play callback failed', e);
+            // Re-enable editing if the play callback failed
+            this.isInPlay = false;
+            if (ui) ui.style.pointerEvents = 'all';
           }
         }
       });
@@ -270,6 +281,8 @@ export class LevelEditor {
     };
 
     this.canvas.addEventListener('mousedown', (e) => {
+      if (this.isInPlay) return; // Ignore editor interactions while playing the level
+
       if (e.button === 1 || e.shiftKey) { // Middle click or shift+click for pan
         this.isPanning = true;
         // store client coordinates and current canvas rect/scale for correct delta calculation
@@ -283,6 +296,8 @@ export class LevelEditor {
     });
     
     this.canvas.addEventListener('mousemove', (e) => {
+      if (this.isInPlay) return; // Ignore editor interactions while playing the level
+
       if (this.isPanning) {
         const { scaleX, scaleY, rect } = getCanvasScale();
         // Use the original stored rect to compute consistent screen deltas
@@ -312,6 +327,8 @@ export class LevelEditor {
   }
 
   handleMouse(e) {
+    if (this.isInPlay) return; // Prevent any edits while the level is being played
+
     // Map client coordinates to canvas pixel coordinates, accounting for CSS scaling
     const rect = this.canvas.getBoundingClientRect();
     const scaleX = this.canvas.width / rect.width;
