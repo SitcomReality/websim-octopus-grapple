@@ -25,6 +25,11 @@ export class Tentacle {
 
     // Debug: last spring calculation from TentacleControl
     this.lastSpringDebug = null;
+
+    // Persistent state for physics-based logging
+    this.prevRadialVel = 0;
+    this.prevSpringMag = 0;
+    this.prevPivotCount = 0;
   }
 
   launch(from, angle, maxLength) {

@@ -74,25 +74,41 @@ export class TentacleControl {
       targetLength: tentacle.targetLength
     };
 
-    if (DEBUG.DRAW_FORCES && DEBUG.ROPE_VERBOSE && input.isPressed('f')) {
-      const fmt = (v) => (typeof v === 'number' ? Number(v.toFixed(2)) : v);
-      const ld = tentacle.lastSpringDebug || {};
-      const out = {
-        ropeDir: {
-          x: ld.ropeDir ? fmt(ld.ropeDir.x) : null,
-          y: ld.ropeDir ? fmt(ld.ropeDir.y) : null
-        },
-        radialVel: fmt(ld.radialVel),
-        springMagnitude: fmt(ld.springMagnitude),
-        springForce: {
-          x: ld.springForce ? fmt(ld.springForce.x) : null,
-          y: ld.springForce ? fmt(ld.springForce.y) : null
-        },
-        currentTotalLength: fmt(ld.currentTotalLength),
-        targetLength: fmt(ld.targetLength)
-      };
-      console.log('[TentacleControl] spring debug:', out);
+    // --- GATED LOGGING (Phase 4 Tuning) ---
+    if (DEBUG.ROPE_VERBOSE && input.isPressed('f')) {
+      let shouldLogPhysics = false;
+      const absRad = Math.abs(radialVel);
+      const absSpring = Math.abs(springMagnitude);
+
+      // (b) Sudden sign flips in radial velocity
+      if (Math.sign(tentacle.prevRadialVel) !== Math.sign(radialVel) && absRad > 150) {
+        shouldLogPhysics = true;
+      }
+
+      // (c) Spring magnitude sign change or sudden spike
+      if (Math.sign(tentacle.prevSpringMag) !== Math.sign(springMagnitude) && absSpring > 2 * Math.abs(tentacle.prevSpringMag)) {
+        shouldLogPhysics = true;
+      }
+
+      // (f) Length overstretch
+      if (currentTotalLength / (tentacle.targetLength || 1) > 1.4) {
+        shouldLogPhysics = true;
+      }
+
+      if (shouldLogPhysics) {
+        console.warn('[ROPEDEBUG-PHYSICS]', {
+          radialVel: radialVel.toFixed(2),
+          prevRadialVel: tentacle.prevRadialVel.toFixed(2),
+          springMag: springMagnitude.toFixed(2),
+          prevSpringMag: tentacle.prevSpringMag.toFixed(2),
+          stretchRatio: (currentTotalLength / (tentacle.targetLength || 1)).toFixed(2)
+        });
+      }
     }
+
+    // Update persistent physics state
+    tentacle.prevRadialVel = radialVel;
+    tentacle.prevSpringMag = springMagnitude;
     
     // Apply swing motion (tangential velocity transfer)
     // This helps the angular momentum feel connected to the linear movement
