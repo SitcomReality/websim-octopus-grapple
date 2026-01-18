@@ -209,35 +209,88 @@ export class Tentacle {
     if (totalLength > 0) {
       const excess = totalLength - this.restLength;
 
-      if (Math.abs(excess) > 0.5) {
-        // Move the bowl along the last segment to satisfy length.
-        const prev = this.points[this.points.length - 2];
-        const currentEnd = this.points[this.points.length - 1];
-        const segVec = currentEnd.subtract(prev);
-        const segLen = segVec.magnitude() || 1;
-        const available = segLen;
+      // Move the bowl along the last segment to satisfy length.
+      const prev = this.points[this.points.length - 2];
+      const currentEnd = this.points[this.points.length - 1];
+      const segVec = currentEnd.subtract(prev);
+      const segLen = segVec.magnitude() || 1;
+      const dir = segVec.divide(segLen);
+      const available = segLen;
 
-        // Clamp correction to at most the final segment length.
-        const correction = Math.max(-available, Math.min(available, excess));
-        const dir = segVec.divide(segLen);
-
-        // Move bowl opposite the direction of excess length.
+      if (excess > 0.5) {
+        // Rope is too long (needs contraction): pull the bowl back toward the pivot.
+        const correction = Math.min(available, excess);
         const newEnd = new Vector2D(
           currentEnd.x - dir.x * correction,
           currentEnd.y - dir.y * correction
         );
 
-        // Apply to bowl position.
-        const delta = newEnd.subtract(fishbowl.position);
         fishbowl.position = newEnd;
 
         // Remove velocity component along the rope direction (damp radial bounce).
-        // This keeps the swing stable without killing tangential momentum.
         const velAlong = fishbowl.velocity.dot(dir);
         if (velAlong > 0) { // Only damp if moving away
-            const velCorrection = dir.multiply(velAlong * 0.95);
-            fishbowl.velocity = fishbowl.velocity.subtract(velCorrection);
+          const velCorrection = dir.multiply(velAlong * 0.95);
+          fishbowl.velocity = fishbowl.velocity.subtract(velCorrection);
         }
+      } else if (excess < -0.5) {
+        // Rope is too short (needs extension): try to let the bowl move away,
+        // but prevent it from being pushed into terrain.
+        const needed = -excess; // how much longer the rope wants to be
+        const desiredMove = Math.min(available, needed);
+
+        // Proposed new end position if we fully extend along the rope direction.
+        let newEnd = new Vector2D(
+          currentEnd.x + dir.x * desiredMove,
+          currentEnd.y + dir.y * desiredMove
+        );
+
+        // If we have a collision mesh, guard this movement with a capsule cast.
+        if (collisionMesh && collisionMesh.intersectCapsule) {
+          const hit = collisionMesh.intersectCapsule(
+            currentEnd,
+            newEnd,
+            fishbowl.radius,
+            false // include non-attachable; they still block the bowl
+          );
+
+          if (hit && hit.hit && hit.edge) {
+            // If the hit is extremely close, cancel extension and clamp restLength
+            // so we don't keep trying to push into the obstacle.
+            if (hit.t < 0.01) {
+              newEnd = currentEnd.clone();
+              fishbowl.position = newEnd;
+              // Clamp rope target length to the current geometry to avoid repeated pushes
+              this.restLength = totalLength;
+              // Keep last point synced and bail out.
+              this.points[this.points.length - 1] = fishbowl.position.clone();
+              this.anchorPoint = this.points[0].clone();
+              if (this.points.length > 2) {
+                this.wrapPoints = this.points.slice(1, this.points.length - 1).map(p => p.clone());
+              } else {
+                this.wrapPoints = [];
+              }
+              this.lastSolveDebug = null;
+              return;
+            }
+
+            // Otherwise, move only up to just before the collision point.
+            const safeFactor = Math.max(0, Math.min(1, hit.t * 0.9));
+            const safeMove = desiredMove * safeFactor;
+            newEnd = new Vector2D(
+              currentEnd.x + dir.x * safeMove,
+              currentEnd.y + dir.y * safeMove
+            );
+          }
+        }
+
+        fishbowl.position = newEnd;
+
+        // Since we limited extension to avoid terrain, update the rope's
+        // target length to match the actually reachable configuration so
+        // we don't accumulate further negative "excess".
+        this.points[this.points.length - 1] = fishbowl.position.clone();
+        this.restLength = this._computeTotalLength();
       }
     }
 
