@@ -5,11 +5,12 @@ import { RENDERING, TERRAIN_TYPES, COLLISION } from '../utils/constants.js';
 import { Vector2D } from '../utils/Vector2D.js';
 
 export class LevelEditor {
-  constructor(canvas, onExit) {
+  constructor(canvas, onExit, onPlay) {
     this.canvas = canvas;
     this.onExit = onExit;
+    this.onPlay = onPlay;
     this.renderer = new Renderer(canvas);
-    this.level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT * 2, true);
+    this.level = new Level(RENDERING.CANVAS_WIDTH, REENDERING.CANVAS_HEIGHT * 2, true);
     
     this.camera = new Camera(canvas.width, canvas.height);
     this.camera.setLevelSize(this.level.width, this.level.height);
@@ -144,6 +145,7 @@ export class LevelEditor {
         </div>
         <div class="tool-group">
           <button id="clear-btn">Clear All</button>
+          <button id="play-level-btn">Play Level</button>
           <button id="save-btn">Save Level</button>
           <button id="exit-btn">Exit to Menu</button>
         </div>
@@ -198,6 +200,21 @@ export class LevelEditor {
       }
     });
     
+    // Play the current level immediately (autosaves current state before launching)
+    const playBtn = document.getElementById('play-level-btn');
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        this.saveState();
+        if (this.onPlay) {
+          try {
+            this.onPlay(this.level.toJSON());
+          } catch (e) {
+            console.error('Play callback failed', e);
+          }
+        }
+      });
+    }
+
     document.getElementById('save-btn').addEventListener('click', () => this.saveLevel());
     document.getElementById('exit-btn').addEventListener('click', () => this.exit());
 
