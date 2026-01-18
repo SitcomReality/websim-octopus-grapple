@@ -1,4 +1,5 @@
 import { COLLISION, DEBUG } from '../utils/constants.js';
+import { Vector2D } from '../utils/Vector2D.js';
 
 export class RopeSolver {
   /**
