@@ -109,7 +109,17 @@ export class Tentacle {
 
     const previousPivotCount = this.wrapPoints ? this.wrapPoints.length : 0;
 
-    const pivots = RopeSolver.solvePath(fishbowlPos, this.anchorPoint, collisionMesh, 64, isLoggingEnabled);
+    // Always solve from the fishbowl to the current terrain anchor,
+    // but afterwards we may "promote" a deep wrap pivot to become the new anchor
+    // when the original attach point is no longer meaningfully involved in the swing.
+    const pivots = RopeSolver.solvePath(
+      fishbowlPos,
+      this.anchorPoint,
+      collisionMesh,
+      64,
+      isLoggingEnabled
+    );
+
     // RopeSolver returns plain objects with x/y; convert to Vector2D for consistency
     this.wrapPoints = pivots.map(p => new Vector2D(p.x, p.y));
 
@@ -122,11 +132,34 @@ export class Tentacle {
       this.stabilizeFrames = 12;
     }
 
+    // Heuristic re-anchoring:
+    // When there are several pivots and the last pivot is much closer to the bowl
+    // than the original anchor, treat that last pivot as the new anchor and drop the
+    // old far segment. This prevents the solver from over-wrapping around terrain
+    // using a long, mostly irrelevant initial attach line.
+    if (this.wrapPoints.length >= 3) {
+      const lastPivot = this.wrapPoints[this.wrapPoints.length - 1];
+      const distAnchorToBowl = this.anchorPoint.distance(fishbowlPos);
+      const distLastPivotToBowl = lastPivot.distance(fishbowlPos);
+
+      // Only re-anchor when the original anchor is substantially farther from the bowl
+      // than the last pivot and when we're not already anchored at that pivot.
+      if (
+        distAnchorToBowl > distLastPivotToBowl * 1.5 &&
+        this.anchorPoint.distance(lastPivot) > 1e-2
+      ) {
+        // Promote the last pivot to become the new terrain anchor.
+        // All earlier pivots remain; the far segment to the old anchor is discarded.
+        this.anchorPoint = lastPivot.clone();
+        this.wrapPoints = this.wrapPoints.slice(0, this.wrapPoints.length - 1);
+      }
+    }
+
     // Store debug info for renderer to visualize the solver state
     this.lastSolveDebug = {
       bowlPos: fishbowlPos.clone(),
       anchor: this.anchorPoint.clone(),
-      pivots: pivots.map(p => ({ x: p.x, y: p.y }))
+      pivots: this.wrapPoints.map(p => ({ x: p.x, y: p.y }))
     };
   }
 
