@@ -153,13 +153,16 @@ export class Tentacle {
         const b = this.points[i + 1];
 
         // Check if this segment intersects terrain.
-        const hit = collisionMesh.intersectCapsule(a, b, ropeRadius, true);
+        // Include non-attachable surfaces so the rope wraps around them instead of ghosting through.
+        const hit = collisionMesh.intersectCapsule(a, b, ropeRadius, false);
         if (hit && hit.hit && hit.point && hit.edge) {
           if (this.points.length >= MAX_POINTS) break;
 
           // Ignore hits too close to existing vertices to avoid jitter, loops, or self-intersections.
-          // This threshold ensures we don't insert a pivot that crosses into a neighboring segment.
-          if (hit.t < 0.1 || hit.t > 0.9) continue;
+          // Use absolute distance instead of ratio to handle long segments correctly.
+          const segLen = a.distance(b);
+          const minSafeDist = 4;
+          if (hit.t * segLen < minSafeDist || (1 - hit.t) * segLen < minSafeDist) continue;
 
           // Nudge pivot outward along surface normal.
           const normal = hit.edge.normal;
@@ -188,10 +191,9 @@ export class Tentacle {
       const next = this.points[i + 1];
 
       // Check if the segment connecting neighbors is clear.
-      // We use a slightly smaller radius for the "clearance" check to provide hysteresis 
-      // and prevent the rope from rapidly wrapping/unwrapping.
-      const testRadius = ropeRadius * 0.75;
-      const hit = collisionMesh.intersectCapsule(prev, next, testRadius, true);
+      // We check with full radius against all geometry to prevent clipping when unwrapping.
+      const testRadius = ropeRadius;
+      const hit = collisionMesh.intersectCapsule(prev, next, testRadius, false);
       
       if (!hit || !hit.hit) {
         // Path is clear! This pivot is no longer needed to keep the rope out of terrain.
