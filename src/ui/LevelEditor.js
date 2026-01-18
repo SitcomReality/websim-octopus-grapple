@@ -14,6 +14,11 @@ export class LevelEditor {
     this.camera = new Camera(canvas.width, canvas.height);
     this.camera.setLevelSize(this.level.width, this.level.height);
 
+    // History and Autosave
+    this.history = [];
+    this.historyIndex = -1;
+    this.storageKey = 'octopus-grapple-autosave';
+
     this.currentTool = TERRAIN_TYPES.SOLID;
     this.isDrawing = false;
     this.isPanning = false;
@@ -22,6 +27,76 @@ export class LevelEditor {
     
     this.setupUI();
     this.setupMouseHandlers();
+    this.setupKeyboardHandlers();
+
+    // Load from localstorage if available
+    const saved = localStorage.getItem(this.storageKey);
+    if (saved) {
+      try {
+        const data = JSON.parse(saved);
+        this.level = Level.fromJSON(data);
+        this.camera.setLevelSize(this.level.width, this.level.height);
+        this.updateSizeDisplay();
+        this.updateSDF();
+      } catch (e) {
+        console.error("Failed to load autosave", e);
+      }
+    }
+
+    // Initial state
+    this.saveState();
+  }
+
+  saveState() {
+    const state = JSON.stringify(this.level.toJSON());
+    
+    // Only save if different from current state
+    if (this.historyIndex >= 0 && this.history[this.historyIndex] === state) return;
+
+    // Truncate redo history
+    this.history = this.history.slice(0, this.historyIndex + 1);
+    this.history.push(state);
+    
+    // Limit history size
+    if (this.history.length > 50) {
+      this.history.shift();
+    } else {
+      this.historyIndex++;
+    }
+
+    localStorage.setItem(this.storageKey, state);
+    this.updateUndoRedoButtons();
+  }
+
+  undo() {
+    if (this.historyIndex > 0) {
+      this.historyIndex--;
+      this.loadState(this.history[this.historyIndex]);
+    }
+  }
+
+  redo() {
+    if (this.historyIndex < this.history.length - 1) {
+      this.historyIndex++;
+      this.loadState(this.history[this.historyIndex]);
+    }
+  }
+
+  loadState(stateJson) {
+    const data = JSON.parse(stateJson);
+    this.level = Level.fromJSON(data);
+    this.camera.setLevelSize(this.level.width, this.level.height);
+    this.updateSizeDisplay();
+    this.updateSDF();
+    localStorage.setItem(this.storageKey, stateJson);
+    this.updateUndoRedoButtons();
+  }
+
+  updateUndoRedoButtons() {
+    const undoBtn = document.getElementById('undo-btn');
+    const redoBtn = document.getElementById('redo-btn');
+    if (undoBtn) undoBtn.disabled = this.historyIndex <= 0;
+    if (redoBtn) redoBtn.disabled = this.historyIndex >= this.history.length - 1;
   }
 
   setupUI() {
@@ -62,6 +137,10 @@ export class LevelEditor {
           <button id="width-dec">-</button>
           <span id="width-display">${this.level.width}px</span>
           <button id="width-inc">+</button>
+        </div>
+        <div class="tool-group">
+          <button id="undo-btn" title="Ctrl+Z">Undo</button>
+          <button id="redo-btn" title="Ctrl+Y">Redo</button>
         </div>
         <div class="tool-group">
           <button id="clear-btn">Clear All</button>
@@ -115,11 +194,28 @@ export class LevelEditor {
         this.camera.position.set(0, 0);
         this.updateSizeDisplay();
         this.updateSDF();
+        this.saveState();
       }
     });
     
     document.getElementById('save-btn').addEventListener('click', () => this.saveLevel());
     document.getElementById('exit-btn').addEventListener('click', () => this.exit());
+
+    document.getElementById('undo-btn').addEventListener('click', () => this.undo());
+    document.getElementById('redo-btn').addEventListener('click', () => this.redo());
+  }
+
+  setupKeyboardHandlers() {
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+        e.preventDefault();
+        this.undo();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
+        e.preventDefault();
+        this.redo();
+      }
+    });
   }
 
   changeWidth(delta) {
@@ -130,6 +226,7 @@ export class LevelEditor {
     this.updateSDF();
     this.camera.setLevelSize(newWidth, this.level.height);
     this.updateSizeDisplay();
+    this.saveState();
   }
 
   updateSizeDisplay() {
@@ -190,7 +287,10 @@ export class LevelEditor {
       this.isPanning = false;
     };
 
-    this.canvas.addEventListener('mouseup', stopInteraction);
+    this.canvas.addEventListener('mouseup', () => {
+      if (this.isDrawing) this.saveState();
+      stopInteraction();
+    });
     this.canvas.addEventListener('mouseleave', stopInteraction);
   }
 
@@ -215,9 +315,11 @@ export class LevelEditor {
       this.updateSDF();
     } else if (this.mode === 'start') {
       this.level.startPosition = new Vector2D(worldX, worldY);
+      this.saveState();
       this.setMode('terrain');
     } else if (this.mode === 'finish') {
       this.level.finishPosition = new Vector2D(worldX, worldY);
+      this.saveState();
       this.setMode('terrain');
     } else if (this.mode === 'key') {
       const clickPos = new Vector2D(worldX, worldY);
@@ -227,6 +329,7 @@ export class LevelEditor {
       } else {
         this.level.keyFragments.push(clickPos);
       }
+      this.saveState();
     }
   }
 
