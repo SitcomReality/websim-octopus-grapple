@@ -5,12 +5,13 @@ export class EntityRenderer {
     this.ctx = ctx;
   }
 
-  renderEntities(level, camera, activeFragments = []) {
+  renderEntities(level, camera, activeFragments = null) {
     this.ctx.save();
     if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
 
     level.keyFragments.forEach((f) => {
-      if (activeFragments && !activeFragments.includes(f)) return;
+      // Only filter fragments when an explicit non-empty activeFragments array is provided.
+      if (Array.isArray(activeFragments) && activeFragments.length > 0 && !activeFragments.includes(f)) return;
       this.ctx.fillStyle = RENDERING.KEY_FRAGMENT_COLOR;
       this.ctx.beginPath();
       this.ctx.moveTo(f.x, f.y - 15);
