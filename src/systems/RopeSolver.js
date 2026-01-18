@@ -24,6 +24,23 @@ export class RopeSolver {
       return [];
     }
 
+    // Small helper to format numeric outputs to 2 decimal places for cleaner logs
+    const fmtNum = (v) => (typeof v === 'number' ? v.toFixed(2) : v);
+    const fmtVec = (v) => (v && typeof v.x === 'number' && typeof v.y === 'number') ? `(${fmtNum(v.x)}, ${fmtNum(v.y)})` : String(v);
+    const fmtObj = (o) => {
+      if (o === null || o === undefined) return String(o);
+      if (typeof o === 'number') return fmtNum(o);
+      if (o.x !== undefined && o.y !== undefined) return fmtVec(o);
+      const res = {};
+      for (const k in o) {
+        const val = o[k];
+        if (typeof val === 'number') res[k] = fmtNum(val);
+        else if (val && val.x !== undefined && val.y !== undefined) res[k] = fmtVec(val);
+        else res[k] = val;
+      }
+      return res;
+    };
+
     // Treat the rope as a capsule whose radius roughly matches the inflated mesh radius.
     const ropeRadius = COLLISION.INFLATION_RADIUS;
     // How far to push the start point along the edge normal after creating a pivot.
@@ -39,12 +56,12 @@ export class RopeSolver {
 
     if (DEBUG.ROPE_VERBOSE) {
       console.groupCollapsed && console.groupCollapsed('[RopeSolver] solvePath start');
-      console.log('Bowl:', bowlPos, 'Anchor:', baseAnchor, 'MaxIters:', maxIterations, 'ropeRadius:', ropeRadius);
+      console.log('Bowl:', fmtVec(bowlPos), 'Anchor:', fmtVec(baseAnchor), 'MaxIters:', maxIterations, 'ropeRadius:', fmtNum(ropeRadius));
     }
 
     for (let iter = 0; iter < maxIterations; iter++) {
       if (DEBUG.ROPE_VERBOSE) {
-        console.log(`[RopeSolver] Iter ${iter}: cast from`, currentStart, 'to', target);
+        console.log(`[RopeSolver] Iter ${iter}: cast from ${fmtVec(currentStart)} to ${fmtVec(target)}`);
       }
 
       // Capsule cast that respects rope thickness (authoritative for wrapping).
@@ -59,10 +76,10 @@ export class RopeSolver {
         const segmentT = segmentHit && segmentHit.hit ? segmentHit.t : null;
         const capsuleT = capsuleHit && capsuleHit.hit ? capsuleHit.t : null;
         if (segmentT !== null && capsuleT !== null && Math.abs(segmentT - capsuleT) > 1e-3) {
-          console.log('[RopeSolver] segment vs capsule t mismatch', { iter, segmentT, capsuleT });
+          console.log('[RopeSolver] segment vs capsule t mismatch', { iter, segmentT: segmentT !== null ? fmtNum(segmentT) : null, capsuleT: capsuleT !== null ? fmtNum(capsuleT) : null });
         }
         if ((!segmentHit || !segmentHit.hit) && capsuleHit && capsuleHit.hit) {
-          console.log('[RopeSolver] segment missed but capsule HIT on same cast', { iter, cap: capsuleHit });
+          console.log('[RopeSolver] segment missed but capsule HIT on same cast', { iter, cap: fmtObj(capsuleHit) });
         }
       }
 
@@ -70,25 +87,20 @@ export class RopeSolver {
 
       if (!hit || !hit.point || !hit.edge) {
         // Capsule from currentStart to target is clear; no more wraps needed.
-        if (DEBUG.ROPE_VERBOSE) console.log('  No capsule hit found, finished at iter', iter);
+        if (DEBUG.ROPE_VERBOSE) console.log(`  No capsule hit found, finished at iter ${iter}`);
         break;
       }
 
       const pivotPoint = hit.point;
 
       if (DEBUG.ROPE_VERBOSE) {
-        console.log('[RopeSolver] capsuleHit', {
-          iter,
-          t: hit.t,
-          point: pivotPoint,
-          material: hit.edge.material
-        });
+        console.log('[RopeSolver] capsuleHit', { iter, t: fmtNum(hit.t), point: fmtVec(pivotPoint), material: hit.edge.material });
       }
 
       // Progress guard: if we keep hitting almost immediately after start, we're stuck.
       if (hit.t < PROGRESS_T_EPS) {
         if (DEBUG.ROPE_VERBOSE) {
-          console.log('  Hit t too small (progress guard), breaking. t =', hit.t);
+          console.log(`  Hit t too small (progress guard), breaking. t = ${fmtNum(hit.t)}`);
         }
         break;
       }
@@ -100,7 +112,7 @@ export class RopeSolver {
         const dyLast = pivotPoint.y - last.y;
         if (dxLast * dxLast + dyLast * dyLast < MIN_PIVOT_DIST_SQ) {
           if (DEBUG.ROPE_VERBOSE) {
-            console.log('  Pivot too close to previous (dedup guard), breaking. distSq =', dxLast * dxLast + dyLast * dyLast);
+            console.log(`  Pivot too close to previous (dedup guard), breaking. distSq = ${fmtNum(dxLast * dxLast + dyLast * dyLast)}`);
           }
           break;
         }
@@ -124,7 +136,7 @@ export class RopeSolver {
       currentStart = pivotPoint.add(hit.edge.normal.multiply(EPS_ADVANCE));
 
       if (DEBUG.ROPE_VERBOSE) {
-        console.log('  Advanced start to', currentStart, 'using edge normal', hit.edge.normal, 'EPS_ADVANCE', EPS_ADVANCE);
+        console.log(`  Advanced start to ${fmtVec(currentStart)} using edge normal ${fmtVec(hit.edge.normal)} EPS_ADVANCE ${fmtNum(EPS_ADVANCE)}`);
       }
 
       // Safety: if we somehow didn't move meaningfully, bail to avoid infinite loops.
@@ -137,7 +149,9 @@ export class RopeSolver {
     }
 
     if (DEBUG.ROPE_VERBOSE) {
-      console.log('[RopeSolver] result pivots count:', pivots.length, pivots);
+      // Format pivots for concise output
+      const fmtPivots = pivots.map(p => `(${fmtNum(p.x)}, ${fmtNum(p.y)})`);
+      console.log('[RopeSolver] result pivots count:', pivots.length, fmtPivots);
       console.groupEnd && console.groupEnd();
     }
 
