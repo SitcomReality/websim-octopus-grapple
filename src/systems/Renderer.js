@@ -34,6 +34,11 @@ export class Renderer {
   renderTerrain(terrain, camera, showGrid = false, sdfField = null) {
     if (this.terrainRenderMode === 'sdf' && sdfField) {
       this.renderTerrainSDF(sdfField, camera);
+      
+      if (terrain.collisionMesh) {
+        this.renderTerrainBorders(terrain.collisionMesh, camera);
+      }
+
       if (showGrid) this.renderGrid(terrain, camera);
       return;
     }
@@ -96,7 +101,81 @@ export class Renderer {
     }
 
     this.ctx.restore();
+
+    if (terrain.collisionMesh) {
+      this.renderTerrainBorders(terrain.collisionMesh, camera);
+    }
+
     if (showGrid) this.renderGrid(terrain, camera);
+  }
+
+  renderTerrainBorders(collisionMesh, camera) {
+    if (!collisionMesh || !collisionMesh.edges) return;
+
+    this.ctx.save();
+    if (camera) {
+      this.ctx.translate(-camera.position.x, -camera.position.y);
+    }
+
+    this.ctx.lineCap = 'round';
+    this.ctx.lineJoin = 'round';
+
+    const viewportPadding = 30;
+
+    collisionMesh.edges.forEach(edge => {
+      // Viewport culling for performance
+      if (camera) {
+        const minX = Math.min(edge.p1.x, edge.p2.x);
+        const maxX = Math.max(edge.p1.x, edge.p2.x);
+        const minY = Math.min(edge.p1.y, edge.p2.y);
+        const maxY = Math.max(edge.p1.y, edge.p2.y);
+        if (maxX < camera.position.x - viewportPadding || 
+            minX > camera.position.x + camera.viewport.width + viewportPadding ||
+            maxY < camera.position.y - viewportPadding || 
+            minY > camera.position.y + camera.viewport.height + viewportPadding) {
+          return;
+        }
+      }
+
+      const n = edge.normal;
+      const p1 = edge.p1;
+      const p2 = edge.p2;
+
+      // Variable width based on verticality (horizontal = thicker surfaces)
+      // Normal.y near -1 or 1 means horizontal surface.
+      const fillWidth = Math.abs(n.y) * 16 + 4;
+      
+      // Determine color based on orientation (Top/Bottom)
+      const isTop = n.y < -0.1;
+      const color = isTop ? RENDERING.TERRAIN_BORDER_TOP : RENDERING.TERRAIN_BORDER_BOTTOM;
+
+      // 1. Draw Main Fill (Shifted inward by half its width)
+      // We use -n because n points OUT toward air.
+      this.ctx.lineWidth = fillWidth;
+      this.ctx.strokeStyle = color;
+      this.ctx.beginPath();
+      this.ctx.moveTo(p1.x - n.x * fillWidth / 2, p1.y - n.y * fillWidth / 2);
+      this.ctx.lineTo(p2.x - n.x * fillWidth / 2, p2.y - n.y * fillWidth / 2);
+      this.ctx.stroke();
+
+      // 2. Draw Outer Outline (At the very edge of the collision shape)
+      this.ctx.lineWidth = 2;
+      this.ctx.strokeStyle = RENDERING.TERRAIN_BORDER_OUTLINE;
+      this.ctx.beginPath();
+      this.ctx.moveTo(p1.x, p1.y);
+      this.ctx.lineTo(p2.x, p2.y);
+      this.ctx.stroke();
+
+      // 3. Draw Inner Shadow/Lip (At the very inner boundary of the primary fill)
+      this.ctx.lineWidth = 2;
+      this.ctx.strokeStyle = RENDERING.TERRAIN_BORDER_INNER;
+      this.ctx.beginPath();
+      this.ctx.moveTo(p1.x - n.x * (fillWidth - 1), p1.y - n.y * (fillWidth - 1));
+      this.ctx.lineTo(p2.x - n.x * (fillWidth - 1), p2.y - n.y * (fillWidth - 1));
+      this.ctx.stroke();
+    });
+
+    this.ctx.restore();
   }
 
   renderGrid(terrain, camera) {
