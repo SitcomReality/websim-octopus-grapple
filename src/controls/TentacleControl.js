@@ -22,13 +22,22 @@ export class TentacleControl {
       fishbowl.angularVelocity -= PHYSICS.SWING_TORQUE * dt / effectiveLengthForTorque;
     }
     
-    // Contract/extend
+    // Contract/extend with responsiveness leashing
     if (input.isUp()) {
       tentacle.contractTentacle(dt);
-    }
-    
-    if (input.isDown()) {
+      // Leash: don't let targetLength get so far ahead of actual length that it "lags" after release.
+      // 60px provides enough lead for the spring to reach full strength without excessive overshoot.
+      tentacle.targetLength = Math.max(tentacle.targetLength, currentTotalLength - 60);
+    } else if (input.isDown()) {
       tentacle.extendTentacle(dt);
+      // Leash: don't let targetLength fall so far behind that the rope feels "dead" or continues extending.
+      tentacle.targetLength = Math.min(tentacle.targetLength, currentTotalLength + 60);
+    } else {
+      // When idle, keep the target length very close to actual length to prevent pops 
+      // when wrapping/unwrapping changes the rope geometry significantly.
+      const idleSlack = 15;
+      tentacle.targetLength = Math.max(currentTotalLength - idleSlack, 
+                                      Math.min(currentTotalLength + idleSlack, tentacle.targetLength));
     }
     
     // Slippery surfaces cause the tentacle to slowly slide/extend
@@ -56,22 +65,21 @@ export class TentacleControl {
     fishbowl.velocity = fishbowl.velocity.add(dampingForce);
 
     // Apply spring force (restoration to target length)
-    // CRITICAL FIX: Use currentSegmentLength (bowl to effective pivot) instead of total wrapped length.
-    // When wrapping, the total length includes all pivots and can be much larger than targetLength,
-    // creating massive forces that push the fishbowl through terrain.
-    const lengthDiff = currentSegmentLength - tentacle.targetLength;
+    // Using total length ensures contraction/extension feels intuitive even when wrapped.
+    // The leash logic above prevents this difference from becoming large enough to cause clipping.
+    const lengthDiff = currentTotalLength - tentacle.targetLength;
     let springMagnitude = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS * 100;
     
-    // Wrap-aware damping: reduce spring force when heavily wrapped to prevent oscillation
+    // Wrap-aware scaling: reduce spring force slightly when heavily wrapped to maintain stability
     const wrapCountForSpring = tentacle.wrapPoints ? tentacle.wrapPoints.length : 0;
     if (wrapCountForSpring > 0) {
-      // Each wrap point reduces spring force by 15%
-      const wrapDamping = Math.pow(0.85, wrapCountForSpring);
+      // Moderate reduction per wrap point (10% per pivot)
+      const wrapDamping = Math.pow(0.9, wrapCountForSpring);
       springMagnitude *= wrapDamping;
     }
     
-    // Much lower force cap to prevent terrain clipping - the old value of 35000 was way too high
-    const maxForce = 2500; 
+    // Snappy force cap: high enough for immediate response, low enough to respect collision resolution.
+    const maxForce = 15000; 
     springMagnitude = Math.max(-maxForce, Math.min(maxForce, springMagnitude));
     
     const springForce = ropeDir.multiply(springMagnitude);

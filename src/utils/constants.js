@@ -8,10 +8,10 @@ export const PHYSICS = {
   JUMP_FORCE: 350,          // Strength of ground jump
   
   // SWING PHYSICS
-  SWING_TORQUE: 18000,           // Power of lateral swinging via A/D keys (affects angular velocity)
+  SWING_TORQUE: 22000,           // Power of lateral swinging via A/D keys (Increased for punchier control)
   SWING_TANGENTIAL_FORCE: 0.35,  // How much swing rotation "pushes" the fishbowl linearly
-  SWING_STIFFNESS: 30.0,         // Slightly lowered for smoother wrapping transitions
-  SWING_RADIAL_DAMPING: 1.2,     // Increased for even more rigid rope feel
+  SWING_STIFFNESS: 40.0,         // Increased for tauter, more responsive rope
+  SWING_RADIAL_DAMPING: 1.5,     // High damping to eliminate bounce while maintaining responsiveness
   SWING_GRAVITY_TORQUE_SCALE: 7, // How much gravity affects the speed of the swing arc
   SWING_ANGULAR_FRICTION: 0.97,  // Air resistance specifically for the swinging arc motion
   SWING_MIN_LENGTH_CLAMP: 5,     // Minimum math distance to avoid gimbal lock/division errors
@@ -34,8 +34,8 @@ export const TENTACLE = {
   MAX_LENGTH: 600,        // Max distance you can fire the tentacle
   MIN_LENGTH: 10,         // Minimum you can contract the rope to
   SPEED: 2500,            // How fast the rope flies through the air
-  CONTRACT_SPEED: 500,   // Speed of shortening rope with W (Increased for responsiveness)
-  EXTEND_SPEED: 300,     // Speed of lengthening rope with S (Increased for responsiveness)
+  CONTRACT_SPEED: 800,   // Speed of shortening rope with W (Increased for snappiness)
+  EXTEND_SPEED: 500,     // Speed of lengthening rope with S (Increased for snappiness)
   SLIP_SPEED: 120,        // Slide speed on slippery terrain
   SPRING_CONSTANT: 0.1,   // Base elasticity (multiplied by stiffness in physics loop)
   DAMPING: 0.95,          // General internal damping for the tentacle entity
