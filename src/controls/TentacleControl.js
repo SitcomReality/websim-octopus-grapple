@@ -23,8 +23,9 @@ export class TentacleControl {
     const tangent = new Vector2D(-normal.y, normal.x);
 
     let forceMag = 0;
-    if (input.isLeft()) forceMag -= PHYSICS.SWING_TORQUE;
-    if (input.isRight()) forceMag += PHYSICS.SWING_TORQUE;
+    // Invert input mapping so Left/Right apply opposite impulse direction
+    if (input.isLeft()) forceMag += PHYSICS.SWING_TORQUE;
+    if (input.isRight()) forceMag -= PHYSICS.SWING_TORQUE;
 
     // Apply tangential acceleration to linear velocity
     // We scale by 1/dist to simulate torque (longer rope = harder to swing)
