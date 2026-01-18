@@ -252,20 +252,16 @@ export class Renderer {
       this.ctx.translate(-camera.position.x, -camera.position.y);
     }
 
-    // Build the tentacle polyline once
-    const points = [];
-    points.push({ x: fishbowl.position.x, y: fishbowl.position.y });
+    // Build the tentacle polyline from the sequential points list
+    let points = [];
 
-    if (tentacle.isAttached && tentacle.anchorPoint) {
-      if (tentacle.wrapPoints && tentacle.wrapPoints.length > 0) {
-        for (let i = 0; i < tentacle.wrapPoints.length; i++) {
-          const wp = tentacle.wrapPoints[i];
-          points.push({ x: wp.x, y: wp.y });
-        }
-      }
-      points.push({ x: tentacle.anchorPoint.x, y: tentacle.anchorPoint.y });
+    if (tentacle.isAttached && tentacle.points && tentacle.points.length >= 2) {
+      // Use the actual point list from the tentacle: [Anchor, P1, P2, ..., PN, Bowl]
+      // Mapping to simple objects for the renderer.
+      points = tentacle.points.map(p => ({ x: p.x, y: p.y }));
     } else {
-      // Flying: just a straight segment from bowl to tip
+      // Flying or simple state: straight segment from bowl to current tip position
+      points.push({ x: fishbowl.position.x, y: fishbowl.position.y });
       points.push({ x: tentacle.position.x, y: tentacle.position.y });
     }
 

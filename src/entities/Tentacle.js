@@ -244,10 +244,10 @@ export class Tentacle {
     // Keep last point synced after corrections.
     this.points[this.points.length - 1] = fishbowl.position.clone();
 
-    // Update compatibility fields for rendering
+    // Update compatibility fields for rendering (maintaining legacy for debug if needed)
     this.anchorPoint = this.points[0].clone();
     if (this.points.length > 2) {
-      // Internal vertices as wrap points for renderer/debug overlay.
+      // Internal vertices as wrap points for secondary UI/overlays
       this.wrapPoints = this.points.slice(1, this.points.length - 1).map(p => p.clone());
     } else {
       this.wrapPoints = [];
