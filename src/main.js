@@ -50,6 +50,10 @@ function loadCustomLevel(levelData) {
   game = new Game(canvas);
   game.level = level;
   game.level.buildSDF();
+
+  // Ensure active key fragments come from the loaded level so they render correctly
+  game.activeKeyFragments = [...level.keyFragments];
+
   game.fishbowl.position = level.startPosition.clone();
   game.collisionDetector.terrain = level.terrain;
   
