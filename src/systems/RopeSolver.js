@@ -64,23 +64,18 @@ export class RopeSolver {
         const distSq = dxLast * dxLast + dyLast * dyLast;
         normalDot = hit.edge.normal.x * last.normal.x + hit.edge.normal.y * last.normal.y;
 
-        if (distSq < MIN_PIVOT_DIST_SQ && normalDot > 0.99) {
+        // If hitting the same spot/face, skip forward to avoid infinite loop
+        if (distSq < MIN_PIVOT_DIST_SQ || (normalDot > 0.999 && distSq < 100)) {
           const castDir = target.subtract(currentStart).normalize();
           currentStart = currentStart.add(castDir.multiply(5.0));
+          consecutiveGrazes++;
+          if (isDebugging && consecutiveGrazes > 5) {
+            diagnosticTriggered = true;
+            diagnosticData = { iter, type: 'SAME_FACE_STUCK', distSq: distSq.toFixed(2), dot: normalDot.toFixed(3) };
+          }
           continue; 
         }
-
-        if (normalDot > 0.99) {
-          pivots.pop();
-          consecutiveGrazes++;
-          // (d) Grazing + boost growing
-          if (isDebugging && consecutiveGrazes > 4) {
-            diagnosticTriggered = true;
-            diagnosticData = { iter, type: 'GRAZING_LOOP', dot: normalDot, boost: consecutiveGrazes };
-          }
-        } else {
-          consecutiveGrazes = 0;
-        }
+        consecutiveGrazes = 0;
       } else {
         consecutiveGrazes = 0;
       }
@@ -118,14 +113,16 @@ export class RopeSolver {
       if (moveDx * moveDx + moveDy * moveDy < 1e-6) break;
     }
 
-    // (a) Early-exit / pivot-collapse conditions
+    // Enhanced diagnostic logging for solver failure or instability
     if (isDebugging) {
-      if (pivots.length <= 1 && diagnosticTriggered) {
+      const iterLimitReached = (pivots.length >= maxIterations - 1);
+      if (diagnosticTriggered || iterLimitReached) {
         console.warn('[ROPEDEBUG-SOLVER]', {
-          ...diagnosticData,
+          type: iterLimitReached ? 'MAX_ITERS_REACHED' : diagnosticData?.type,
           pivots: pivots.length,
-          bowl: bowlPos.x.toFixed(2) + ',' + bowlPos.y.toFixed(2),
-          anchor: target.x.toFixed(2) + ',' + target.y.toFixed(2)
+          data: diagnosticData,
+          bowl: `${bowlPos.x.toFixed(1)},${bowlPos.y.toFixed(1)}`,
+          anchor: `${target.x.toFixed(1)},${target.y.toFixed(1)}`
         });
       }
     }
