@@ -141,37 +141,48 @@ export class Tentacle {
     }
 
     // --- 3. Per-segment collision: insert pivots when crossing terrain ---
-    // We only insert at most one new pivot per frame to stay cheap and stable.
-    const MAX_POINTS = 12;
-    let insertedPivot = false;
+    // We iterate from the bowl backward to the anchor to prioritize wrapping near the player.
+    // Using intersectCapsule ensures the rope catches edges even when moving fast or grazing.
+    const MAX_POINTS = 16;
+    let insertedPivotIdx = -1;
+    const ropeRadius = COLLISION.INFLATION_RADIUS;
 
-    for (let i = 0; i < this.points.length - 1 && !insertedPivot; i++) {
+    for (let i = this.points.length - 2; i >= 0; i--) {
       const a = this.points[i];
       const b = this.points[i + 1];
 
-      const hit = collisionMesh.intersectSegment(a, b, true);
+      // Use capsule intersection to treat the rope as having actual thickness.
+      const hit = collisionMesh.intersectCapsule(a, b, ropeRadius, true);
       if (hit && hit.hit && hit.point && hit.edge) {
-        if (this.points.length >= MAX_POINTS) {
-          break;
-        }
+        if (this.points.length >= MAX_POINTS) break;
 
-        // Nudge the pivot slightly outward along the surface normal to avoid embedding.
+        // Ensure we aren't just hitting an endpoint we already have
+        if (hit.t < 0.05 || hit.t > 0.95) continue;
+
+        // Nudge the pivot outward along the surface normal to ensure the segment stays in "air".
         const normal = hit.edge.normal;
-        const nudge = normal.multiply(4.0);
+        const nudge = normal.multiply(ropeRadius * 1.5);
         const pivotPos = new Vector2D(
           hit.point.x + nudge.x,
           hit.point.y + nudge.y
         );
 
         this.points.splice(i + 1, 0, pivotPos);
-        insertedPivot = true;
+        insertedPivotIdx = i + 1;
+        break; // Only one insertion per frame for stability
       }
     }
 
     // --- 4. Simple "unwrap": remove nearly straight pivots ---
-    // If three consecutive points are almost collinear, drop the middle one.
-    const ANGLE_EPS = Math.cos(15 * Math.PI / 180); // 15 degrees
+    // Collinearity check: if the angle at a pivot is nearly 180, it's redundant.
+    const ANGLE_EPS = Math.cos(8 * Math.PI / 180); // 8 degrees tolerance
     for (let i = 1; i < this.points.length - 1; ) {
+      // Don't immediately unwrap a pivot we just added in the same frame
+      if (i === insertedPivotIdx) {
+        i++;
+        continue;
+      }
+
       const prev = this.points[i - 1];
       const mid = this.points[i];
       const next = this.points[i + 1];

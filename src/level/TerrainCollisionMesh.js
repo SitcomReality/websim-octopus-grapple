@@ -227,11 +227,12 @@ export class TerrainCollisionMesh {
     const ex = end.x;
     const ey = end.y;
 
-    // Simple AABB prefilter to avoid testing every edge in the mesh
-    const minX = Math.min(sx, ex);
-    const maxX = Math.max(sx, ex);
-    const minY = Math.min(sy, ey);
-    const maxY = Math.max(sy, ey);
+    // Simple AABB prefilter with small padding to catch grazing/adjacent edges
+    const padding = 1.0;
+    const minX = Math.min(sx, ex) - padding;
+    const maxX = Math.max(sx, ex) + padding;
+    const minY = Math.min(sy, ey) - padding;
+    const maxY = Math.max(sy, ey) + padding;
 
     const candidateEdges = this.getEdgesInAABB(minX, minY, maxX, maxY);
 
@@ -280,10 +281,12 @@ export class TerrainCollisionMesh {
     const ex = end.x;
     const ey = end.y;
 
-    const minX = Math.min(sx, ex) - radius;
-    const maxX = Math.max(sx, ex) + radius;
-    const minY = Math.min(sy, ey) - radius;
-    const maxY = Math.max(sy, ey) + radius;
+    // AABB prefilter with radius + small padding
+    const padding = 1.0;
+    const minX = Math.min(sx, ex) - radius - padding;
+    const maxX = Math.max(sx, ex) + radius + padding;
+    const minY = Math.min(sy, ey) - radius - padding;
+    const maxY = Math.max(sy, ey) + radius + padding;
 
     const candidateEdges = this.getEdgesInAABB(minX, minY, maxX, maxY);
 
