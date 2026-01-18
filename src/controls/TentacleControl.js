@@ -63,10 +63,10 @@ export class TentacleControl {
     let springMagnitude = lengthDiff * TENTACLE.SPRING_CONSTANT * PHYSICS.SWING_STIFFNESS * 100;
     
     // Wrap-aware damping: reduce spring force when heavily wrapped to prevent oscillation
-    const wrapCount = tentacle.wrapPoints ? tentacle.wrapPoints.length : 0;
-    if (wrapCount > 0) {
+    const wrapCountForSpring = tentacle.wrapPoints ? tentacle.wrapPoints.length : 0;
+    if (wrapCountForSpring > 0) {
       // Each wrap point reduces spring force by 15%
-      const wrapDamping = Math.pow(0.85, wrapCount);
+      const wrapDamping = Math.pow(0.85, wrapCountForSpring);
       springMagnitude *= wrapDamping;
     }
     
