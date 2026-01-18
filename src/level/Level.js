@@ -23,7 +23,7 @@ export class Level {
 
   static createTestLevel() {
     const width = RENDERING.CANVAS_WIDTH * 2; // Wide test level for long swings
-    const height = RENDERING.CANVAS_HEIGHT;
+    const height = RENDERING.CANVAS_HEIGHT * 2; // Double the canvas height to add extra rows
     const level = new Level(width, height, true);
     
     const { cols, rows } = level.terrain;

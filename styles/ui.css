@@ -146,6 +146,11 @@
   border-color: #4a9eff;
 }
 
+.editor-toolbar button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 .editor-toolbar input[type="checkbox"] {
   margin-right: 5px;
 }
