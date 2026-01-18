@@ -51,7 +51,22 @@ export class TentacleControl {
 
     const toAttach = effectiveAttach.subtract(fishbowl.position);
     const ropeDir = toAttach.normalize();
-    const radialVel = fishbowl.velocity.dot(ropeDir);
+    let radialVel = fishbowl.velocity.dot(ropeDir);
+
+    // Global clamp on radial velocity to prevent extreme sign-flipping impulses
+    const MAX_RADIAL_VEL = 600;
+    if (Math.abs(radialVel) > MAX_RADIAL_VEL) {
+      radialVel = Math.sign(radialVel) * MAX_RADIAL_VEL;
+    }
+
+    // Short-lived stabilization when wrap topology just changed (e.g. 3→1 pivots):
+    // soften forces and bleed off some radial velocity.
+    let stabilizationFactor = 1.0;
+    if (tentacle.stabilizeFrames && tentacle.stabilizeFrames > 0) {
+      stabilizationFactor = 0.35;
+      tentacle.stabilizeFrames--;
+      radialVel *= 0.7;
+    }
 
     // Apply Radial Damping (to stop bounciness/elasticity)
     // Increase damping when wrapped to prevent the bouncing/glitching seen in logs
@@ -61,6 +76,9 @@ export class TentacleControl {
       // Extra damping when wrapped: each pivot adds 30% more damping
       radialDamping *= (1 + wrapCount * 0.3);
     }
+    // Stabilization further reduces effective damping strength so it can't "yank" violently
+    radialDamping *= stabilizationFactor;
+
     const dampingForce = ropeDir.multiply(-radialVel * radialDamping);
     fishbowl.velocity = fishbowl.velocity.add(dampingForce);
 
@@ -77,9 +95,13 @@ export class TentacleControl {
       const wrapDamping = Math.pow(0.9, wrapCountForSpring);
       springMagnitude *= wrapDamping;
     }
+
+    // Stabilization window further softens spring to avoid explosive corrections
+    springMagnitude *= stabilizationFactor;
     
     // Snappy force cap: high enough for immediate response, low enough to respect collision resolution.
-    const maxForce = 15000; 
+    // Slightly reduced to keep impulses in a safer range with the new mesh.
+    const maxForce = 9000; 
     springMagnitude = Math.max(-maxForce, Math.min(maxForce, springMagnitude));
     
     const springForce = ropeDir.multiply(springMagnitude);

@@ -30,6 +30,10 @@ export class Tentacle {
     this.prevRadialVel = 0;
     this.prevSpringMag = 0;
     this.prevPivotCount = 0;
+
+    // Short-lived stabilization window after big wrap topology changes
+    // (used to soften forces and clamp radial velocity while pivots settle)
+    this.stabilizeFrames = 0;
   }
 
   launch(from, angle, maxLength) {
@@ -103,9 +107,20 @@ export class Tentacle {
     if (!this.isAttached || !this.anchorPoint) return;
     if (!collisionMesh) return;
 
+    const previousPivotCount = this.wrapPoints ? this.wrapPoints.length : 0;
+
     const pivots = RopeSolver.solvePath(fishbowlPos, this.anchorPoint, collisionMesh, 64, isLoggingEnabled);
     // RopeSolver returns plain objects with x/y; convert to Vector2D for consistency
     this.wrapPoints = pivots.map(p => new Vector2D(p.x, p.y));
+
+    const newPivotCount = this.wrapPoints.length;
+    this.prevPivotCount = newPivotCount;
+
+    // If the number of pivots changes dramatically (e.g. 3 → 1) or unwraps to zero,
+    // enable a short stabilization window so forces are softened while geometry reconfigures.
+    if (Math.abs(newPivotCount - previousPivotCount) >= 2 || (previousPivotCount > 0 && newPivotCount === 0)) {
+      this.stabilizeFrames = 12;
+    }
 
     // Store debug info for renderer to visualize the solver state
     this.lastSolveDebug = {
