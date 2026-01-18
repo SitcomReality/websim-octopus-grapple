@@ -75,7 +75,23 @@ export class TentacleControl {
     };
 
     if (DEBUG.DRAW_FORCES && DEBUG.ROPE_VERBOSE) {
-      console.log('[TentacleControl] spring debug:', tentacle.lastSpringDebug);
+      const fmt = (v) => (typeof v === 'number' ? Number(v.toFixed(2)) : v);
+      const ld = tentacle.lastSpringDebug || {};
+      const out = {
+        ropeDir: {
+          x: ld.ropeDir ? fmt(ld.ropeDir.x) : null,
+          y: ld.ropeDir ? fmt(ld.ropeDir.y) : null
+        },
+        radialVel: fmt(ld.radialVel),
+        springMagnitude: fmt(ld.springMagnitude),
+        springForce: {
+          x: ld.springForce ? fmt(ld.springForce.x) : null,
+          y: ld.springForce ? fmt(ld.springForce.y) : null
+        },
+        currentTotalLength: fmt(ld.currentTotalLength),
+        targetLength: fmt(ld.targetLength)
+      };
+      console.log('[TentacleControl] spring debug:', out);
     }
     
     // Apply swing motion (tangential velocity transfer)
