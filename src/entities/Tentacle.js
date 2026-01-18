@@ -94,11 +94,11 @@ export class Tentacle {
 
   // Mesh-based wrapping: recompute rope pivots every frame using TerrainCollisionMesh.
   // Physics only uses the last segment; wrapPoints are purely geometric.
-  updateWrapping(collisionMesh, fishbowlPos) {
+  updateWrapping(collisionMesh, fishbowlPos, isLoggingEnabled = false) {
     if (!this.isAttached || !this.anchorPoint) return;
     if (!collisionMesh) return;
 
-    const pivots = RopeSolver.solvePath(fishbowlPos, this.anchorPoint, collisionMesh);
+    const pivots = RopeSolver.solvePath(fishbowlPos, this.anchorPoint, collisionMesh, 16, isLoggingEnabled);
     // RopeSolver returns plain objects with x/y; convert to Vector2D for consistency
     this.wrapPoints = pivots.map(p => new Vector2D(p.x, p.y));
 

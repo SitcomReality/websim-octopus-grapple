@@ -74,7 +74,7 @@ export class TentacleControl {
       targetLength: tentacle.targetLength
     };
 
-    if (DEBUG.DRAW_FORCES && DEBUG.ROPE_VERBOSE) {
+    if (DEBUG.DRAW_FORCES && DEBUG.ROPE_VERBOSE && input.isPressed('f')) {
       const fmt = (v) => (typeof v === 'number' ? Number(v.toFixed(2)) : v);
       const ld = tentacle.lastSpringDebug || {};
       const out = {

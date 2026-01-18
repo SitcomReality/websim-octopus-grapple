@@ -203,7 +203,8 @@ export class Game {
     // Update terrain wrapping/unwrapping along the rope BEFORE forces are applied.
     // This makes the rope much more responsive and stable.
     if (this.tentacle.isAttached) {
-      this.tentacle.updateWrapping(this.level.terrain.collisionMesh, this.fishbowl.position);
+      const isLoggingEnabled = this.input.isPressed('f');
+      this.tentacle.updateWrapping(this.level.terrain.collisionMesh, this.fishbowl.position, isLoggingEnabled);
     }
 
     // Update physics
