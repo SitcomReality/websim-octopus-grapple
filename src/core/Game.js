@@ -298,16 +298,6 @@ export class Game {
     this.renderer.renderTerrain(this.level.terrain, this.camera, false, this.level.terrainSDF);
     this.renderer.renderEntities(this.level, this.camera, this.activeKeyFragments);
     this.renderer.renderTentacle(this.tentacle, this.fishbowl, this.camera);
-
-    // Rope solver debug overlay (raw segment, pivots, nearby edges)
-    if (DEBUG.ROPE_SOLVER && this.level.terrain && this.level.terrain.collisionMesh) {
-      this.renderer.renderRopeDebug(
-        this.level.terrain.collisionMesh,
-        this.tentacle.lastSolveDebug,
-        this.camera
-      );
-    }
-
     this.renderer.renderFishbowl(this.fishbowl, this.camera);
     
     // Show reticle only in manual mode when not currently connected
