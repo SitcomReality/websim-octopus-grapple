@@ -140,65 +140,64 @@ export class Tentacle {
       );
     }
 
-    // --- 3. Per-segment collision: insert pivots when crossing terrain ---
-    // We iterate from the bowl backward to the anchor to prioritize wrapping near the player.
-    // Using intersectCapsule ensures the rope catches edges even when moving fast or grazing.
-    const MAX_POINTS = 16;
-    let insertedPivotIdx = -1;
+    // --- 3. Robust "Wrap": Insert pivots when segments cut through terrain ---
+    // We iterate forward from anchor to bowl to ensure stable pivot discovery.
+    // We allow multiple wrap steps per frame for responsiveness.
+    const MAX_POINTS = 24;
     const ropeRadius = COLLISION.INFLATION_RADIUS;
+    
+    for (let wrapIter = 0; wrapIter < 4; wrapIter++) {
+      let foundIntersection = false;
+      for (let i = 0; i < this.points.length - 1; i++) {
+        const a = this.points[i];
+        const b = this.points[i + 1];
 
-    for (let i = this.points.length - 2; i >= 0; i--) {
-      const a = this.points[i];
-      const b = this.points[i + 1];
+        // Check if this segment intersects terrain.
+        const hit = collisionMesh.intersectCapsule(a, b, ropeRadius, true);
+        if (hit && hit.hit && hit.point && hit.edge) {
+          if (this.points.length >= MAX_POINTS) break;
 
-      // Use capsule intersection to treat the rope as having actual thickness.
-      const hit = collisionMesh.intersectCapsule(a, b, ropeRadius, true);
-      if (hit && hit.hit && hit.point && hit.edge) {
-        if (this.points.length >= MAX_POINTS) break;
+          // Ignore hits too close to existing vertices to avoid jitter, loops, or self-intersections.
+          // This threshold ensures we don't insert a pivot that crosses into a neighboring segment.
+          if (hit.t < 0.1 || hit.t > 0.9) continue;
 
-        // Ensure we aren't just hitting an endpoint we already have
-        if (hit.t < 0.05 || hit.t > 0.95) continue;
+          // Nudge pivot outward along surface normal.
+          const normal = hit.edge.normal;
+          const nudge = normal.multiply(ropeRadius * 1.6);
+          const pivotPos = new Vector2D(hit.point.x + nudge.x, hit.point.y + nudge.y);
 
-        // Nudge the pivot outward along the surface normal to ensure the segment stays in "air".
-        const normal = hit.edge.normal;
-        const nudge = normal.multiply(ropeRadius * 1.5);
-        const pivotPos = new Vector2D(
-          hit.point.x + nudge.x,
-          hit.point.y + nudge.y
-        );
+          // Check if this new point is too close to its neighbors to prevent "hourglass" flips
+          if (pivotPos.distance(a) < 2 || pivotPos.distance(b) < 2) continue;
 
-        this.points.splice(i + 1, 0, pivotPos);
-        insertedPivotIdx = i + 1;
-        break; // Only one insertion per frame for stability
+          // Insert new pivot between a and b.
+          this.points.splice(i + 1, 0, pivotPos);
+          foundIntersection = true;
+          break; // Restart check with updated chain
+        }
       }
+      if (!foundIntersection) break;
     }
 
-    // --- 4. Simple "unwrap": remove nearly straight pivots ---
-    // Collinearity check: if the angle at a pivot is nearly 180, it's redundant.
-    const ANGLE_EPS = Math.cos(8 * Math.PI / 180); // 8 degrees tolerance
+    // --- 4. Visibility-based "Unwrap": Remove redundant pivots ---
+    // A pivot is redundant if the path from its previous neighbor to its next 
+    // neighbor is now clear of obstructions. This is much more robust than 
+    // collinearity checks and prevents the rope from "hourglassing" by 
+    // naturally resolving self-intersecting loops.
     for (let i = 1; i < this.points.length - 1; ) {
-      // Don't immediately unwrap a pivot we just added in the same frame
-      if (i === insertedPivotIdx) {
-        i++;
-        continue;
-      }
-
       const prev = this.points[i - 1];
-      const mid = this.points[i];
       const next = this.points[i + 1];
 
-      const v1 = prev.subtract(mid);
-      const v2 = next.subtract(mid);
-      const len1 = v1.magnitude();
-      const len2 = v2.magnitude();
-
-      if (len1 > 0 && len2 > 0) {
-        const dot = (v1.x * v2.x + v1.y * v2.y) / (len1 * len2);
-        if (dot < -ANGLE_EPS) {
-          // Path is almost straight through mid; remove it.
-          this.points.splice(i, 1);
-          continue;
-        }
+      // Check if the segment connecting neighbors is clear.
+      // We use a slightly smaller radius for the "clearance" check to provide hysteresis 
+      // and prevent the rope from rapidly wrapping/unwrapping.
+      const testRadius = ropeRadius * 0.75;
+      const hit = collisionMesh.intersectCapsule(prev, next, testRadius, true);
+      
+      if (!hit || !hit.hit) {
+        // Path is clear! This pivot is no longer needed to keep the rope out of terrain.
+        this.points.splice(i, 1);
+        // Don't increment i, as the next point has shifted into this index.
+        continue;
       }
       i++;
     }
