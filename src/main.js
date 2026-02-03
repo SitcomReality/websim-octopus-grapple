@@ -13,17 +13,41 @@ let lastTime = 0;
 
 function startGame(levelIndex) {
   currentMode = 'game';
-  game = new Game(canvas);
-  
-  // Handle ESC to return to menu
-  const escHandler = (e) => {
-    if (e.key === 'Escape') {
-      window.removeEventListener('keydown', escHandler);
-      game = null;
-      showMenu();
-    }
-  };
-  window.addEventListener('keydown', escHandler);
+
+  // Load the packaged test level JSON and launch the game with it.
+  fetch('src/level/leveltest01.json').then(res => {
+    if (!res.ok) throw new Error('Failed to load level JSON');
+    return res.json();
+  }).then(levelData => {
+    const level = Level.fromJSON(levelData);
+    game = new Game(canvas);
+    game.level = level;
+    game.level.buildSDF();
+
+    // Ensure active key fragments come from the loaded level so they render correctly
+    game.activeKeyFragments = [...level.keyFragments];
+
+    game.fishbowl.position = level.startPosition.clone();
+    game.collisionDetector.terrain = level.terrain;
+
+    // Re-init camera and background for new level size
+    game.camera.setLevelSize(level.width, level.height);
+    game.backgroundSystem.generate(level.width);
+
+    // Handle ESC to return to menu
+    const escHandler = (e) => {
+      if (e.key === 'Escape') {
+        window.removeEventListener('keydown', escHandler);
+        game = null;
+        showMenu();
+      }
+    };
+    window.addEventListener('keydown', escHandler);
+  }).catch(err => {
+    console.error('Could not start game:', err);
+    alert('Failed to load Test Level 01. Check console for details.');
+    showMenu();
+  });
 }
 
 function startEditor() {

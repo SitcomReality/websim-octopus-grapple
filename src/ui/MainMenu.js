@@ -5,7 +5,7 @@ export class MainMenu {
     this.onLoadLevel = onLoadLevel;
     this.visible = true;
     this.selectedLevel = 0;
-    this.levels = ['Test Level'];
+    this.levels = ['Test Level 01'];
     
     this.setupUI();
   }
