@@ -1,7 +1,7 @@
 export class MainMenu {
   constructor(onPlay, onEditor, onLoadLevel) {
     this.handlers = { onPlay, onEditor, onLoadLevel };
-    this.levels = ['Test Level 01'];
+    this.levels = ['Test Level 01', 'The Cavern', 'The Gauntlet'];
     this.setupUI();
   }
 

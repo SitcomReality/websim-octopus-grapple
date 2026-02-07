@@ -27,10 +27,14 @@ export class App {
   }
 
   async startGame(levelIndex) {
-    // In the future, levelIndex could map to different files
-    // For now, we always load the test level 01
+    const levelFiles = [
+      'src/level/leveltest01.json',
+      'src/level/level02_cavern.json',
+      'src/level/level03_gauntlet.json'
+    ];
+    
     try {
-      const level = await LevelLoader.loadFromFile('src/level/leveltest01.json');
+      const level = await LevelLoader.loadFromFile(levelFiles[levelIndex] || levelFiles[0]);
       this.launchGame(level);
     } catch (err) {
       console.error('Failed to start game:', err);
