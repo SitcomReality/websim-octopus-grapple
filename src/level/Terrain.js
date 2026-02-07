@@ -155,21 +155,53 @@ export class Terrain {
   }
 
   toJSON() {
-    // Convert TypedArrays back to regular arrays for JSON serialization
-    const cellsArray = this.cells.map(row => Array.from(row));
+    const rle = [];
+    let currentVal = this.cells[0][0];
+    let count = 0;
+
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
+        const val = this.cells[y][x];
+        if (val === currentVal) {
+          count++;
+        } else {
+          rle.push(count, currentVal);
+          currentVal = val;
+          count = 1;
+        }
+      }
+    }
+    rle.push(count, currentVal);
+
     return {
       cols: this.cols,
       rows: this.rows,
       cellSize: this.cellSize,
-      cells: cellsArray,
+      rleCells: rle,
       useOrganic: this.useOrganic
     };
   }
 
   static fromJSON(data, width, height) {
     const terrain = new Terrain(width, height, data.useOrganic || false);
-    // Restore cells
-    if (data.cells) {
+    
+    if (data.rleCells) {
+      let cellIdx = 0;
+      const totalCells = terrain.rows * terrain.cols;
+      for (let i = 0; i < data.rleCells.length; i += 2) {
+        const count = data.rleCells[i];
+        const val = data.rleCells[i + 1];
+        for (let j = 0; j < count; j++) {
+          if (cellIdx < totalCells) {
+            const x = cellIdx % terrain.cols;
+            const y = Math.floor(cellIdx / terrain.cols);
+            terrain.cells[y][x] = val;
+            cellIdx++;
+          }
+        }
+      }
+    } else if (data.cells) {
+      // Legacy support for uncompressed levels
       for (let y = 0; y < terrain.rows && y < data.cells.length; y++) {
         const rowData = data.cells[y];
         for (let x = 0; x < terrain.cols && x < rowData.length; x++) {
@@ -177,6 +209,7 @@ export class Terrain {
         }
       }
     }
+    
     terrain.rebuildCollisionMesh();
     return terrain;
   }
