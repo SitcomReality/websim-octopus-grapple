@@ -26,7 +26,9 @@ export class Vector2D {
 
   normalize() {
     const mag = this.magnitude();
-    return mag > 0 ? this.divide(mag) : new Vector2D(0, 0);
+    if (mag === 0) return new Vector2D(0, 0);
+    const invMag = 1 / mag;
+    return new Vector2D(this.x * invMag, this.y * invMag);
   }
 
   dot(v) {
@@ -59,7 +61,38 @@ export class Vector2D {
     this.y = y;
   }
 
+  distanceSq(v) {
+    const dx = this.x - v.x;
+    const dy = this.y - v.y;
+    return dx * dx + dy * dy;
+  }
+
   distance(v) {
-    return this.subtract(v).magnitude();
+    return Math.sqrt(this.distanceSq(v));
+  }
+
+  // Mutable versions for performance-critical paths
+  copy(v) {
+    this.x = v.x;
+    this.y = v.y;
+    return this;
+  }
+
+  addMut(v) {
+    this.x += v.x;
+    this.y += v.y;
+    return this;
+  }
+
+  subMut(v) {
+    this.x -= v.x;
+    this.y -= v.y;
+    return this;
+  }
+
+  scaleMut(scalar) {
+    this.x *= scalar;
+    this.y *= scalar;
+    return this;
   }
 }

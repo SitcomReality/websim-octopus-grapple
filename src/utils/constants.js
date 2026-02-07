@@ -82,7 +82,6 @@ export const TERRAIN_TYPES = {
 
 export const EDITOR = {
   GRID_OPACITY: 0.2,
-  BRUSH_SIZE: 1,
 };
 
 export const BACKGROUND = {
@@ -94,8 +93,3 @@ export const BACKGROUND = {
   RAIN_MAX_LENGTH: 25,
 };
 
-export const DEBUG = {
-  ROPE_SOLVER: true,
-  ROPE_VERBOSE: true,
-  ROPE_COMPARE_CAPSULE: true
-};
