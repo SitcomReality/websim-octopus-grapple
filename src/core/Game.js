@@ -16,15 +16,21 @@ import { TentacleControl } from '../controls/TentacleControl.js';
 import { PHYSICS, TENTACLE } from '../utils/constants.js';
 
 export class Game {
-  constructor(canvas) {
+  constructor(canvas, level = null) {
     this.renderer = new Renderer(canvas);
     this.input = new InputManager();
     this.physics = new PhysicsEngine();
     this.timeController = new TimeController();
     this.aimController = new AimController();
     
-    this.level = Level.createTestLevel();
-    this.level.buildSDF();
+    // Use injected level or fallback to test level
+    this.level = level || Level.createTestLevel();
+    
+    // Ensure critical data is ready
+    if (!this.level.terrainSDF) {
+      this.level.buildSDF();
+    }
+    
     this.gameState = new GameState(this.level);
     this.collisionDetector = new CollisionDetector(this.level.terrain);
     
