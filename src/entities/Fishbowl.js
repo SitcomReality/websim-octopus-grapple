@@ -18,6 +18,10 @@ export class Fishbowl {
     physics.applyUprightSpring(this, dt);
   }
 
+  addVelocity(v) {
+    this.velocity = this.velocity.add(v);
+  }
+
   setGrounded(grounded) {
     this.isGrounded = grounded;
   }

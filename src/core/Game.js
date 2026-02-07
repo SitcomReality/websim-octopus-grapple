@@ -11,9 +11,7 @@ import { BackgroundSystem } from '../systems/BackgroundSystem.js';
 import { InputManager } from '../systems/InputManager.js';
 import { AimController } from '../systems/AimController.js';
 import { GameState } from '../systems/GameState.js';
-import { GroundControl } from '../controls/GroundControl.js';
-import { AirControl } from '../controls/AirControl.js';
-import { TentacleControl } from '../controls/TentacleControl.js';
+import { ControlSystem } from '../systems/ControlSystem.js';
 import { RopeSolver } from '../systems/RopeSolver.js';
 import { PHYSICS, TENTACLE } from '../utils/constants.js';
 
@@ -101,10 +99,10 @@ export class Game {
       }
     }
 
-    // Apply controls
-    if (this.tentacle.isAttached) {
-      TentacleControl.apply(this.fishbowl, this.tentacle, this.input, scaledDt);
+    // Apply controls and state-specific physics
+    ControlSystem.apply(this.fishbowl, this.tentacle, this.input, scaledDt);
 
+    if (this.tentacle.isAttached) {
       const doJumpDisconnect = jumpPressed && !this.prevJumpPressed;
       const doFireDisconnect = firePressed && !this.prevFirePressed;
 
@@ -114,18 +112,16 @@ export class Game {
           this.tentacle, 
           this.level.terrain.collisionMesh
         );
-        TentacleControl.disconnect(this.fishbowl, this.tentacle, doFireDisconnect);
+        ControlSystem.disconnect(this.fishbowl, this.tentacle, doFireDisconnect);
       }
       
       this.physics.applyFriction(this.fishbowl, PHYSICS.TENTACLE_FRICTION);
       this.physics.applyAngularFriction(this.fishbowl, PHYSICS.SWING_ANGULAR_FRICTION);
       this.physics.applyGravity(this.fishbowl, scaledDt);
     } else if (this.fishbowl.isGrounded) {
-      GroundControl.apply(this.fishbowl, this.input, scaledDt);
       this.physics.applyFriction(this.fishbowl, PHYSICS.GROUND_FRICTION);
       this.fishbowl.angularVelocity *= 0.9;
     } else {
-      AirControl.apply(this.fishbowl, this.input, scaledDt);
       this.physics.applyGravity(this.fishbowl, scaledDt);
       this.physics.applyFriction(this.fishbowl, PHYSICS.AIR_FRICTION);
       this.fishbowl.angularVelocity *= 0.98;
