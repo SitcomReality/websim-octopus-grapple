@@ -113,11 +113,13 @@ export class LevelEditor {
         </div>
         <div class="tool-group">
           <button data-action="play">Play</button>
+          <button data-action="load">Load</button>
           <button data-action="clear">Clear</button>
           <button data-action="save">Save</button>
           <button data-action="exit">Exit</button>
         </div>
       </div>
+      <input type="file" id="load-level-input" accept=".json" style="display:none">
     `;
     document.body.appendChild(container);
   }
@@ -136,10 +138,46 @@ export class LevelEditor {
       
       const action = t.dataset.action;
       if (action === 'play') this.launchPlay();
+      if (action === 'load') {
+        const fi = document.getElementById('load-level-input');
+        if (fi) fi.click();
+      }
       if (action === 'clear') this.clearLevel();
       if (action === 'save') this.exportLevel();
       if (action === 'exit') this.exit();
     });
+
+    // File input handler for loading external level JSON into the editor
+    const fileInput = document.getElementById('load-level-input');
+    if (fileInput) {
+      fileInput.onchange = (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            const data = JSON.parse(evt.target.result);
+            // Load into editor level
+            const loaded = Level.fromJSON(data);
+            this.level = loaded;
+            this.camera.setLevelSize(this.level.width, this.level.height);
+            // Ensure renderer state & SDF updated
+            this.level.terrain.rebuildCollisionMesh();
+            this.updateSDF(true);
+            this.saveState(true);
+            this.updateUI();
+            alert('Level loaded into editor.');
+          } catch (err) {
+            console.error('Failed to load level file:', err);
+            alert('Invalid level file.');
+          } finally {
+            // clear value so same file can be reselected later
+            fileInput.value = '';
+          }
+        };
+        reader.readAsText(file);
+      };
+    }
 
     document.getElementById('organic-toggle').onchange = (e) => {
       this.level.terrain.useOrganic = e.target.checked;
