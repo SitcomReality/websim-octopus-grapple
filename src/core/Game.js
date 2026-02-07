@@ -1,6 +1,7 @@
 import { Fishbowl } from '../entities/Fishbowl.js';
 import { Tentacle } from '../entities/Tentacle.js';
 import { Level } from '../level/Level.js';
+import { LevelFactory } from '../level/LevelFactory.js';
 import { PhysicsEngine } from './PhysicsEngine.js';
 import { TimeController } from './TimeController.js';
 import { CollisionDetector } from '../systems/CollisionDetector.js';
@@ -25,7 +26,7 @@ export class Game {
     this.aimController = new AimController();
     
     // Use injected level or fallback to test level
-    this.level = level || Level.createTestLevel();
+    this.level = level || LevelFactory.createTestLevel();
     
     // Ensure critical data is ready
     if (!this.level.terrainSDF) {

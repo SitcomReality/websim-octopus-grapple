@@ -349,6 +349,8 @@ export class LevelEditor {
       const cellX = Math.floor(worldX / this.level.terrain.cellSize);
       const cellY = Math.floor(worldY / this.level.terrain.cellSize);
       this.level.terrain.setCell(cellX, cellY, this.currentTool);
+      // Explicitly rebuild mesh after edit
+      this.level.terrain.rebuildCollisionMesh();
       this.updateSDF();
     } else if (this.mode === 'start') {
       this.level.startPosition = new Vector2D(worldX, worldY);

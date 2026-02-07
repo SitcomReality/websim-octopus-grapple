@@ -18,10 +18,7 @@ export class Terrain {
     
     // Initialize empty grid
     for (let y = 0; y < this.rows; y++) {
-      this.cells[y] = [];
-      for (let x = 0; x < this.cols; x++) {
-        this.cells[y][x] = TERRAIN_TYPES.AIR;
-      }
+      this.cells[y] = new Uint8Array(this.cols).fill(TERRAIN_TYPES.AIR);
     }
 
     this.regenerateVertices();
@@ -36,18 +33,22 @@ export class Terrain {
     // Resize rows
     for (let y = 0; y < this.rows; y++) {
       if (this.cols > oldCols) {
-        // Extend: add Air
-        for (let x = oldCols; x < this.cols; x++) {
-          this.cells[y][x] = TERRAIN_TYPES.AIR;
-        }
+        // Extend: Create new array with more space
+        const newRow = new Uint8Array(this.cols);
+        newRow.set(this.cells[y]); // Copy old data
+        this.cells[y] = newRow;
       } else if (this.cols < oldCols) {
-        // Shrink: trim
+        // Shrink: Slice (creates copy)
         this.cells[y] = this.cells[y].slice(0, this.cols);
       }
     }
     
     this.regenerateVertices();
     this.rebuildCollisionMesh();
+  }
+
+  isValidCell(x, y) {
+    return x >= 0 && x < this.cols && y >= 0 && y < this.rows;
   }
 
   regenerateVertices() {
@@ -63,7 +64,7 @@ export class Terrain {
         let vy = y * this.cellSize;
 
         // Apply jitter to internal vertices (edges stay straight for bounds)
-        if (x > 0 && x < this.cols && y > 0 && y < this.rows) {
+        if (jitter > 0 && x > 0 && x < this.cols && y > 0 && y < this.rows) {
           vx += rng.range(-jitter, jitter);
           vy += rng.range(-jitter, jitter);
         }
@@ -74,8 +75,6 @@ export class Terrain {
   }
 
   rebuildCollisionMesh() {
-    // Build collision mesh from the current terrain grid, applying a small
-    // inflation radius inside TerrainCollisionMesh to give edges thickness.
     this.collisionMesh = TerrainCollisionMesh.fromTerrain(this);
   }
 
@@ -84,20 +83,21 @@ export class Terrain {
   }
 
   setCell(x, y, terrainType) {
-    if (x >= 0 && x < this.cols && y >= 0 && y < this.rows) {
+    if (this.isValidCell(x, y)) {
       this.cells[y][x] = terrainType;
-      this.rebuildCollisionMesh();
+      // Note: rebuildCollisionMesh is NOT called automatically here for performance.
+      // Callers must invoke it after batch updates.
     }
   }
 
   getCell(x, y) {
-    if (x < 0 || x >= this.cols || y < 0 || y >= this.rows) return TERRAIN_TYPES.AIR;
+    if (!this.isValidCell(x, y)) return TERRAIN_TYPES.AIR;
     return this.cells[y][x];
   }
 
   // Get the 4 vertices that define the quad for cell x,y
   getCellQuad(x, y) {
-    if (x < 0 || x >= this.cols || y < 0 || y >= this.rows) return null;
+    if (!this.isValidCell(x, y)) return null;
     return [
       this.vertices[y][x],         // Top-left
       this.vertices[y][x + 1],     // Top-right
@@ -107,7 +107,7 @@ export class Terrain {
   }
 
   // Check if a point is inside a polygon (Ray casting algorithm)
-  isPointInPolygon(point, poly) {
+  static isPointInPolygon(point, poly) {
     let inside = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
       const xi = poly[i].x, yi = poly[i].y;
@@ -123,7 +123,6 @@ export class Terrain {
   // Enhanced getCellAtPosition that respects organic quads
   getCellAtPosition(worldX, worldY) {
     // Optimization: Only check the cell we are roughly in and its neighbors
-    // Because of jitter, we might be physically inside a neighbor's quad
     const approximateX = Math.floor(worldX / this.cellSize);
     const approximateY = Math.floor(worldY / this.cellSize);
     
@@ -136,7 +135,7 @@ export class Terrain {
         const type = this.getCell(cx, cy);
         if (type !== TERRAIN_TYPES.AIR) {
           const quad = this.getCellQuad(cx, cy);
-          if (quad && this.isPointInPolygon({x: worldX, y: worldY}, quad)) {
+          if (quad && Terrain.isPointInPolygon({x: worldX, y: worldY}, quad)) {
             return type;
           }
         }
@@ -144,64 +143,6 @@ export class Terrain {
     }
     
     return TERRAIN_TYPES.AIR;
-  }
-
-  // Get the collision normal for a point (usually center of entity)
-  // Returns vector pointing OUT of the terrain toward air
-  getNormalAtPosition(worldX, worldY) {
-    const approxX = Math.floor(worldX / this.cellSize);
-    const approxY = Math.floor(worldY / this.cellSize);
-    const pos = new Vector2D(worldX, worldY);
-
-    let bestDist = Infinity;
-    let bestNormal = new Vector2D(0, -1);
-    let foundEdge = false;
-
-    // Search expanding squares to find the nearest air boundary
-    for (let r = 0; r <= 3; r++) {
-      for (let dy = -r; dy <= r; dy++) {
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
-          
-          const cx = approxX + dx;
-          const cy = approxY + dy;
-          if (this.getCell(cx, cy) === TERRAIN_TYPES.AIR) continue;
-
-          const quad = this.getCellQuad(cx, cy);
-          if (!quad) continue;
-
-          const neighbors = [{x:0,y:-1}, {x:1,y:0}, {x:0,y:1}, {x:-1,y:0}];
-          for (let i = 0; i < 4; i++) {
-            if (this.getCell(cx + neighbors[i].x, cy + neighbors[i].y) === TERRAIN_TYPES.AIR) {
-              const p1 = quad[i];
-              const p2 = quad[(i + 1) % 4];
-              const dist = this.pointToSegmentDistance(pos, p1, p2);
-              if (dist < bestDist) {
-                bestDist = dist;
-                const edge = p2.subtract(p1);
-                bestNormal = new Vector2D(-edge.y, edge.x).normalize();
-                foundEdge = true;
-              }
-            }
-          }
-        }
-      }
-      if (foundEdge) break;
-    }
-    
-    return bestNormal;
-  }
-
-  pointToSegmentDistance(p, v, w) {
-    const l2 = Math.pow(v.x - w.x, 2) + Math.pow(v.y - w.y, 2);
-    if (l2 === 0) return p.distance(v);
-    let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
-    t = Math.max(0, Math.min(1, t));
-    const projection = new Vector2D(
-      v.x + t * (w.x - v.x),
-      v.y + t * (w.y - v.y)
-    );
-    return p.distance(projection);
   }
 
   fillRect(startX, startY, endX, endY, terrainType = TERRAIN_TYPES.SOLID) {
@@ -214,19 +155,28 @@ export class Terrain {
   }
 
   toJSON() {
+    // Convert TypedArrays back to regular arrays for JSON serialization
+    const cellsArray = this.cells.map(row => Array.from(row));
     return {
       cols: this.cols,
       rows: this.rows,
       cellSize: this.cellSize,
-      cells: this.cells,
+      cells: cellsArray,
       useOrganic: this.useOrganic
     };
   }
 
   static fromJSON(data, width, height) {
     const terrain = new Terrain(width, height, data.useOrganic || false);
-    terrain.cells = data.cells;
-    // Vertices generated in constructor
+    // Restore cells
+    if (data.cells) {
+      for (let y = 0; y < terrain.rows && y < data.cells.length; y++) {
+        const rowData = data.cells[y];
+        for (let x = 0; x < terrain.cols && x < rowData.length; x++) {
+          terrain.cells[y][x] = rowData[x];
+        }
+      }
+    }
     terrain.rebuildCollisionMesh();
     return terrain;
   }
