@@ -14,16 +14,17 @@ export class Background {
   }
 
   initPrecipitation() {
-    this.rain = new Array(BACKGROUND.RAIN_COUNT);
+    const rng = new SeededRandom(999);
+    this.rain = [];
     for (let i = 0; i < BACKGROUND.RAIN_COUNT; i++) {
-      this.rain[i] = {
-        x: Math.random() * this.canvas.width,
-        y: Math.random() * this.canvas.height,
-        speed: BACKGROUND.RAIN_MIN_SPEED + Math.random() * (BACKGROUND.RAIN_MAX_SPEED - BACKGROUND.RAIN_MIN_SPEED),
-        length: BACKGROUND.RAIN_MIN_LENGTH + Math.random() * (BACKGROUND.RAIN_MAX_LENGTH - BACKGROUND.RAIN_MIN_LENGTH),
-        opacity: 0.1 + Math.random() * 0.4,
-        parallax: 0.1 + Math.random() * 0.8
-      };
+      this.rain.push({
+        x: rng.range(0, this.canvas.width),
+        y: rng.range(0, this.canvas.height),
+        speed: rng.range(BACKGROUND.RAIN_MIN_SPEED, BACKGROUND.RAIN_MAX_SPEED),
+        length: rng.range(BACKGROUND.RAIN_MIN_LENGTH, BACKGROUND.RAIN_MAX_LENGTH),
+        opacity: rng.range(0.1, 0.5),
+        parallax: rng.range(0.1, 0.9)
+      });
     }
   }
 

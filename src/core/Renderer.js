@@ -6,7 +6,7 @@ import { TentacleRenderer } from '../renderer/TentacleRenderer.js';
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
+    this.ctx = canvas.getContext('2d');
     this.canvas.width = RENDERING.CANVAS_WIDTH;
     this.canvas.height = RENDERING.CANVAS_HEIGHT;
     this.ctx.imageSmoothingEnabled = false;
