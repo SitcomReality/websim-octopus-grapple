@@ -15,90 +15,66 @@ export class LevelEditor {
     this.camera = new Camera(canvas.width, canvas.height);
     this.camera.setLevelSize(this.level.width, this.level.height);
 
-    // History and Autosave
     this.history = [];
     this.historyIndex = -1;
-    this.storageKey = 'octopus-grapple-autosave';
+    this.storageKey = 'octo-grip-autosave';
 
     this.currentTool = TERRAIN_TYPES.SOLID;
     this.isDrawing = false;
     this.isPanning = false;
     this.lastMouse = { x: 0, y: 0 };
-    this.mode = 'terrain'; // 'terrain', 'start', 'finish', 'key'
-    this.isInPlay = false; // When true, editor input is ignored (play mode active)
-    
-    this.setupUI();
-    this.setupMouseHandlers();
-    this.setupKeyboardHandlers();
+    this.mode = 'terrain'; 
+    this.isInPlay = false;
 
-    // Load from localstorage if available
+    // Timer refs for debouncing
+    this._saveDebounce = null;
+    this._sdfDebounce = null;
+    
+    this.init();
+  }
+
+  init() {
     const saved = localStorage.getItem(this.storageKey);
     if (saved) {
       try {
-        const data = JSON.parse(saved);
-        this.level = Level.fromJSON(data);
+        this.level = Level.fromJSON(JSON.parse(saved));
         this.camera.setLevelSize(this.level.width, this.level.height);
-        this.updateSizeDisplay();
-        this.updateSDF();
-      } catch (e) {
-        console.error("Failed to load autosave", e);
-      }
+      } catch (e) { console.error("Autosave load failed", e); }
     }
 
-    // Initial state
-    this.saveState();
+    this.setupUI();
+    this.setupHandlers();
+    this.saveState(true); // Initial state
+    this.updateSDF(true); // Force initial SDF
   }
 
-  saveState() {
-    const state = JSON.stringify(this.level.toJSON());
-    
-    // Only save if different from current state
-    if (this.historyIndex >= 0 && this.history[this.historyIndex] === state) return;
+  saveState(immediate = false) {
+    clearTimeout(this._saveDebounce);
+    const performSave = () => {
+      const state = JSON.stringify(this.level.toJSON());
+      if (this.historyIndex >= 0 && this.history[this.historyIndex] === state) return;
 
-    // Truncate redo history
-    this.history = this.history.slice(0, this.historyIndex + 1);
-    this.history.push(state);
-    
-    // Limit history size
-    if (this.history.length > 50) {
-      this.history.shift();
-    } else {
-      this.historyIndex++;
-    }
+      this.history = this.history.slice(0, this.historyIndex + 1);
+      this.history.push(state);
+      if (this.history.length > 50) this.history.shift();
+      else this.historyIndex++;
 
-    localStorage.setItem(this.storageKey, state);
-    this.updateUndoRedoButtons();
+      localStorage.setItem(this.storageKey, state);
+      this.updateUI();
+    };
+
+    if (immediate) performSave();
+    else this._saveDebounce = setTimeout(performSave, 500);
   }
 
-  undo() {
-    if (this.historyIndex > 0) {
-      this.historyIndex--;
-      this.loadState(this.history[this.historyIndex]);
-    }
-  }
-
-  redo() {
-    if (this.historyIndex < this.history.length - 1) {
-      this.historyIndex++;
-      this.loadState(this.history[this.historyIndex]);
-    }
-  }
-
-  loadState(stateJson) {
-    const data = JSON.parse(stateJson);
-    this.level = Level.fromJSON(data);
-    this.camera.setLevelSize(this.level.width, this.level.height);
-    this.updateSizeDisplay();
-    this.updateSDF();
-    localStorage.setItem(this.storageKey, stateJson);
-    this.updateUndoRedoButtons();
-  }
-
-  updateUndoRedoButtons() {
-    const undoBtn = document.getElementById('undo-btn');
-    const redoBtn = document.getElementById('redo-btn');
-    if (undoBtn) undoBtn.disabled = this.historyIndex <= 0;
-    if (redoBtn) redoBtn.disabled = this.historyIndex >= this.history.length - 1;
+  updateSDF(immediate = false) {
+    clearTimeout(this._sdfDebounce);
+    const rebuild = () => {
+      if (this.renderer.terrainRenderMode === 'sdf') this.level.buildSDF();
+      else this.level.terrainSDF = null;
+    };
+    if (immediate) rebuild();
+    else this._sdfDebounce = setTimeout(rebuild, 200);
   }
 
   setupUI() {
@@ -106,281 +82,213 @@ export class LevelEditor {
     container.id = 'editor-ui';
     container.innerHTML = `
       <div class="editor-toolbar">
-        <div class="tool-group">
+        <div class="tool-group" data-group="mode">
           <label>Mode:</label>
-          <button id="mode-terrain" class="active">Terrain</button>
-          <button id="mode-start">Set Start</button>
-          <button id="mode-finish">Set Finish</button>
-          <button id="mode-key">Add/Remove Key</button>
+          <button data-mode="terrain" class="active">Terrain</button>
+          <button data-mode="start">Start</button>
+          <button data-mode="finish">Finish</button>
+          <button data-mode="key">Keys</button>
         </div>
         <div class="tool-group" id="terrain-tools">
-          <label>Terrain Type:</label>
-          <button id="tool-air" data-type="${TERRAIN_TYPES.AIR}">Air</button>
-          <button id="tool-solid" class="active" data-type="${TERRAIN_TYPES.SOLID}">Solid</button>
-          <button id="tool-slippery" data-type="${TERRAIN_TYPES.SLIPPERY}">Slippery</button>
-          <button id="tool-non-attachable" data-type="${TERRAIN_TYPES.NON_ATTACHABLE}">No Attach</button>
+          <label>Type:</label>
+          <button data-type="${TERRAIN_TYPES.AIR}">Air</button>
+          <button data-type="${TERRAIN_TYPES.SOLID}" class="active">Solid</button>
+          <button data-type="${TERRAIN_TYPES.SLIPPERY}">Slippery</button>
+          <button data-type="${TERRAIN_TYPES.NON_ATTACHABLE}">Sticky</button>
         </div>
         <div class="tool-group">
-          <label title="Affects vertex jitter">
-            <input type="checkbox" id="organic-toggle" ${this.level.terrain.useOrganic ? 'checked' : ''}>
-            Organic (Mesh)
-          </label>
-          <label title="Toggle SDF Visual Mode">
-            <input type="checkbox" id="sdf-toggle">
-            SDF Visuals
-          </label>
-          <label title="Show collision mesh edges">
-            <input type="checkbox" id="collision-mesh-toggle">
-            Mesh Overlay
-          </label>
+          <label><input type="checkbox" id="organic-toggle" ${this.level.terrain.useOrganic ? 'checked' : ''}> Organic</label>
+          <label><input type="checkbox" id="sdf-toggle"> SDF</label>
+          <label><input type="checkbox" id="mesh-toggle"> Mesh</label>
         </div>
         <div class="tool-group">
-          <label>Size:</label>
+          <label>Width:</label>
           <button id="width-dec">-</button>
-          <span id="width-display">${this.level.width}px</span>
+          <span id="width-display">${this.level.width}</span>
           <button id="width-inc">+</button>
         </div>
         <div class="tool-group">
-          <button id="undo-btn" title="Ctrl+Z">Undo</button>
-          <button id="redo-btn" title="Ctrl+Y">Redo</button>
+          <button id="undo-btn">Undo</button>
+          <button id="redo-btn">Redo</button>
         </div>
         <div class="tool-group">
-          <button id="clear-btn">Clear All</button>
-          <button id="play-level-btn">Play Level</button>
-          <button id="save-btn">Save Level</button>
-          <button id="exit-btn">Exit to Menu</button>
+          <button data-action="play">Play</button>
+          <button data-action="clear">Clear</button>
+          <button data-action="save">Save</button>
+          <button data-action="exit">Exit</button>
         </div>
       </div>
     `;
-    
     document.body.appendChild(container);
+  }
+
+  setupHandlers() {
+    const ui = document.getElementById('editor-ui');
     
-    // Mode buttons
-    document.getElementById('mode-terrain').addEventListener('click', () => this.setMode('terrain'));
-    document.getElementById('mode-start').addEventListener('click', () => this.setMode('start'));
-    document.getElementById('mode-finish').addEventListener('click', () => this.setMode('finish'));
-    document.getElementById('mode-key').addEventListener('click', () => this.setMode('key'));
-    
-    // Tool buttons
-    document.querySelectorAll('[data-type]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        document.querySelectorAll('#terrain-tools button').forEach(b => b.classList.remove('active'));
-        e.target.classList.add('active');
-        this.currentTool = parseInt(e.target.dataset.type);
-      });
+    ui.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t.dataset.mode) this.setMode(t.dataset.mode);
+      if (t.dataset.type) this.setTool(parseInt(t.dataset.type));
+      if (t.id === 'undo-btn') this.undo();
+      if (t.id === 'redo-btn') this.redo();
+      if (t.id === 'width-inc') this.changeWidth(400);
+      if (t.id === 'width-dec') this.changeWidth(-400);
+      
+      const action = t.dataset.action;
+      if (action === 'play') this.launchPlay();
+      if (action === 'clear') this.clearLevel();
+      if (action === 'save') this.exportLevel();
+      if (action === 'exit') this.exit();
     });
-    
-    document.getElementById('organic-toggle').addEventListener('change', (e) => {
+
+    document.getElementById('organic-toggle').onchange = (e) => {
       this.level.terrain.useOrganic = e.target.checked;
       this.level.terrain.regenerateVertices();
       this.level.terrain.rebuildCollisionMesh();
-      this.updateSDF();
-    });
+      this.updateSDF(true);
+      this.saveState();
+    };
 
-    document.getElementById('sdf-toggle').addEventListener('change', (e) => {
+    document.getElementById('sdf-toggle').onchange = (e) => {
       this.renderer.terrainRenderMode = e.target.checked ? 'sdf' : 'grid';
-      this.updateSDF();
-    });
+      this.updateSDF(true);
+    };
 
-    document.getElementById('collision-mesh-toggle').addEventListener('change', (e) => {
+    document.getElementById('mesh-toggle').onchange = (e) => {
       this.renderer.showCollisionMesh = e.target.checked;
-    });
+    };
 
-    document.getElementById('width-inc').addEventListener('click', () => this.changeWidth(COLLISION.TERRAIN_CELL_SIZE * 10));
-    document.getElementById('width-dec').addEventListener('click', () => this.changeWidth(-COLLISION.TERRAIN_CELL_SIZE * 10));
+    this.canvas.onmousedown = (e) => this.onMouseDown(e);
+    window.onmousemove = (e) => this.onMouseMove(e);
+    window.onmouseup = () => this.onMouseUp();
     
-    document.getElementById('clear-btn').addEventListener('click', () => {
-      if (confirm('Clear all terrain?')) {
-        const organic = this.level.terrain.useOrganic;
-        this.level = new Level(RENDERING.CANVAS_WIDTH, RENDERING.CANVAS_HEIGHT, organic);
-        this.camera.setLevelSize(this.level.width, this.level.height);
-        this.camera.position.set(0, 0);
-        this.updateSizeDisplay();
-        this.updateSDF();
-        this.saveState();
-      }
-    });
-    
-    // Play the current level immediately (autosaves current state before launching)
-    const playBtn = document.getElementById('play-level-btn');
-    if (playBtn) {
-      playBtn.addEventListener('click', () => {
-        // Mark that we're entering play so editor input is logically disabled
-        this.isInPlay = true;
+    window.onkeydown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); this.undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'y') { e.preventDefault(); this.redo(); }
+    };
+  }
 
-        // Autosave current state before launching.
-        this.saveState();
+  getCoords(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.canvas.width / rect.width;
+    const scaleY = this.canvas.height / rect.height;
+    const x = (e.clientX - rect.left) * scaleX + this.camera.position.x;
+    const y = (e.clientY - rect.top) * scaleY + this.camera.position.y;
+    return { x, y, scaleX, scaleY, rect };
+  }
 
-        // Remove the editor UI element from the DOM so it cannot linger as a stale overlay
-        // (which can block or interfere with future editor instances).
-        const ui = document.getElementById('editor-ui');
-        if (ui) ui.remove();
-
-        if (this.onPlay) {
-          try {
-            this.onPlay(this.level.toJSON());
-          } catch (e) {
-            console.error('Play callback failed', e);
-            // If launching failed, restore editor usability by recreating the UI.
-            this.isInPlay = false;
-            this.setupUI();
-          }
-        }
-      });
+  onMouseDown(e) {
+    if (this.isInPlay) return;
+    if (e.button === 1 || e.shiftKey) {
+      this.isPanning = true;
+      const { rect } = this.getCoords(e);
+      this.lastMouse = { x: e.clientX, y: e.clientY, rect };
+      e.preventDefault();
+    } else {
+      this.isDrawing = true;
+      this.handleInput(e);
     }
-
-    document.getElementById('save-btn').addEventListener('click', () => this.saveLevel());
-    document.getElementById('exit-btn').addEventListener('click', () => this.exit());
-
-    document.getElementById('undo-btn').addEventListener('click', () => this.undo());
-    document.getElementById('redo-btn').addEventListener('click', () => this.redo());
   }
 
-  setupKeyboardHandlers() {
-    window.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-        e.preventDefault();
-        this.undo();
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
-        e.preventDefault();
-        this.redo();
-      }
-    });
+  onMouseMove(e) {
+    if (this.isPanning) {
+      const rect = this.lastMouse.rect;
+      const dx = (this.lastMouse.x - e.clientX) * (this.canvas.width / rect.width);
+      const dy = (this.lastMouse.y - e.clientY) * (this.canvas.height / rect.height);
+      this.camera.move(dx, dy);
+      this.lastMouse = { x: e.clientX, y: e.clientY, rect };
+    } else if (this.isDrawing) {
+      this.handleInput(e);
+    }
   }
 
-  changeWidth(delta) {
-    const newWidth = Math.max(RENDERING.CANVAS_WIDTH, this.level.width + delta);
-    this.level.width = newWidth;
-    this.level.bounds.right = newWidth;
-    this.level.terrain.resize(newWidth);
-    this.updateSDF();
-    this.camera.setLevelSize(newWidth, this.level.height);
-    this.updateSizeDisplay();
-    this.saveState();
+  onMouseUp() {
+    if (this.isDrawing) this.saveState(true);
+    this.isDrawing = this.isPanning = false;
   }
 
-  updateSizeDisplay() {
-    document.getElementById('width-display').innerText = `${this.level.width}px`;
+  handleInput(e) {
+    const { x, y } = this.getCoords(e);
+    if (this.mode === 'terrain') {
+      const cx = Math.floor(x / this.level.terrain.cellSize);
+      const cy = Math.floor(y / this.level.terrain.cellSize);
+      this.level.terrain.setCell(cx, cy, this.currentTool);
+      this.level.terrain.rebuildCollisionMesh();
+      this.updateSDF();
+    } else if (this.mode === 'start') {
+      this.level.startPosition.set(x, y);
+      this.setMode('terrain');
+      this.saveState(true);
+    } else if (this.mode === 'finish') {
+      this.level.finishPosition.set(x, y);
+      this.setMode('terrain');
+      this.saveState(true);
+    } else if (this.mode === 'key') {
+      const clickPos = new Vector2D(x, y);
+      const idx = this.level.keyFragments.findIndex(f => f.distance(clickPos) < 30);
+      if (idx !== -1) this.level.keyFragments.splice(idx, 1);
+      else this.level.keyFragments.push(clickPos);
+      this.isDrawing = false; // keys are discrete clicks
+      this.saveState(true);
+    }
   }
 
   setMode(mode) {
     this.mode = mode;
-    document.querySelectorAll('.editor-toolbar button').forEach(b => b.classList.remove('active'));
-    document.getElementById(`mode-${mode}`).classList.add('active');
-    
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
     document.getElementById('terrain-tools').style.display = mode === 'terrain' ? 'flex' : 'none';
   }
 
-  setupMouseHandlers() {
-    // Helper to convert raw client deltas to canvas-space deltas (accounts for CSS scaling)
-    const getCanvasScale = () => {
-      const rect = this.canvas.getBoundingClientRect();
-      return {
-        scaleX: this.canvas.width / rect.width,
-        scaleY: this.canvas.height / rect.height,
-        rect
-      };
-    };
-
-    this.canvas.addEventListener('mousedown', (e) => {
-      if (this.isInPlay) return; // Ignore editor interactions while playing the level
-
-      if (e.button === 1 || e.shiftKey) { // Middle click or shift+click for pan
-        this.isPanning = true;
-        // store client coordinates and current canvas rect/scale for correct delta calculation
-        const { rect } = getCanvasScale();
-        this.lastMouse = { x: e.clientX, y: e.clientY, rect };
-        e.preventDefault();
-      } else {
-        this.isDrawing = true;
-        this.handleMouse(e);
-      }
-    });
-    
-    this.canvas.addEventListener('mousemove', (e) => {
-      if (this.isInPlay) return; // Ignore editor interactions while playing the level
-
-      if (this.isPanning) {
-        const { scaleX, scaleY, rect } = getCanvasScale();
-        // Use the original stored rect to compute consistent screen deltas
-        const last = this.lastMouse;
-        const dxClient = last.x - e.clientX;
-        const dyClient = last.y - e.clientY;
-        // Convert client-space delta into canvas/world-space delta
-        const dxCanvas = dxClient * (this.canvas.width / rect.width);
-        const dyCanvas = dyClient * (this.canvas.height / rect.height);
-        this.camera.move(dxCanvas, dyCanvas);
-        this.lastMouse = { x: e.clientX, y: e.clientY, rect };
-      } else if (this.isDrawing && this.mode === 'terrain') {
-        this.handleMouse(e);
-      }
-    });
-    
-    const stopInteraction = () => {
-      this.isDrawing = false;
-      this.isPanning = false;
-    };
-
-    this.canvas.addEventListener('mouseup', () => {
-      if (this.isDrawing) this.saveState();
-      stopInteraction();
-    });
-    this.canvas.addEventListener('mouseleave', stopInteraction);
+  setTool(type) {
+    this.currentTool = type;
+    document.querySelectorAll('[data-type]').forEach(b => b.classList.toggle('active', parseInt(b.dataset.type) === type));
   }
 
-  handleMouse(e) {
-    if (this.isInPlay) return; // Prevent any edits while the level is being played
-
-    // Map client coordinates to canvas pixel coordinates, accounting for CSS scaling
-    const rect = this.canvas.getBoundingClientRect();
-    const scaleX = this.canvas.width / rect.width;
-    const scaleY = this.canvas.height / rect.height;
-
-    // client -> canvas pixel
-    const canvasX = (e.clientX - rect.left) * scaleX;
-    const canvasY = (e.clientY - rect.top) * scaleY;
-
-    // canvas pixel -> world (add camera offset)
-    const worldX = canvasX + this.camera.position.x;
-    const worldY = canvasY + this.camera.position.y;
-    
-    if (this.mode === 'terrain') {
-      const cellX = Math.floor(worldX / this.level.terrain.cellSize);
-      const cellY = Math.floor(worldY / this.level.terrain.cellSize);
-      this.level.terrain.setCell(cellX, cellY, this.currentTool);
-      // Explicitly rebuild mesh after edit
-      this.level.terrain.rebuildCollisionMesh();
-      this.updateSDF();
-    } else if (this.mode === 'start') {
-      this.level.startPosition = new Vector2D(worldX, worldY);
-      this.saveState();
-      this.setMode('terrain');
-    } else if (this.mode === 'finish') {
-      this.level.finishPosition = new Vector2D(worldX, worldY);
-      this.saveState();
-      this.setMode('terrain');
-    } else if (this.mode === 'key') {
-      const clickPos = new Vector2D(worldX, worldY);
-      const index = this.level.keyFragments.findIndex(f => f.distance(clickPos) < 30);
-      if (index !== -1) {
-        this.level.keyFragments.splice(index, 1);
-      } else {
-        this.level.keyFragments.push(clickPos);
-      }
-      this.saveState();
-    }
+  changeWidth(delta) {
+    this.level.width = Math.max(1200, this.level.width + delta);
+    this.level.terrain.resize(this.level.width);
+    this.camera.setLevelSize(this.level.width, this.level.height);
+    this.updateUI();
+    this.updateSDF(true);
+    this.saveState(true);
   }
 
-  saveLevel() {
-    const data = this.level.toJSON();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+  updateUI() {
+    document.getElementById('width-display').innerText = this.level.width;
+    document.getElementById('undo-btn').disabled = this.historyIndex <= 0;
+    document.getElementById('redo-btn').disabled = this.historyIndex >= this.history.length - 1;
+  }
+
+  undo() { if (this.historyIndex > 0) this.loadHistory(--this.historyIndex); }
+  redo() { if (this.historyIndex < this.history.length - 1) this.loadHistory(++this.historyIndex); }
+  
+  loadHistory(idx) {
+    this.level = Level.fromJSON(JSON.parse(this.history[idx]));
+    this.camera.setLevelSize(this.level.width, this.level.height);
+    this.updateUI();
+    this.updateSDF(true);
+  }
+
+  launchPlay() {
+    this.isInPlay = true;
+    this.saveState(true);
+    document.getElementById('editor-ui').remove();
+    this.onPlay(this.level.toJSON());
+  }
+
+  clearLevel() {
+    if (!confirm('Clear all?')) return;
+    this.level.terrain.fillRect(0, 0, this.level.terrain.cols, this.level.terrain.rows, TERRAIN_TYPES.AIR);
+    this.updateSDF(true);
+    this.saveState(true);
+  }
+
+  exportLevel() {
+    const blob = new Blob([JSON.stringify(this.level.toJSON())], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = url;
-    a.download = 'level.json';
+    a.href = URL.createObjectURL(blob);
+    a.download = 'octo-level.json';
     a.click();
-    URL.revokeObjectURL(url);
   }
 
   exit() {
@@ -388,17 +296,7 @@ export class LevelEditor {
     this.onExit();
   }
 
-  update() {
-    // No update needed for editor
-  }
-
-  updateSDF() {
-    if (this.renderer.terrainRenderMode === 'sdf') {
-      this.level.buildSDF();
-    } else {
-      this.level.terrainSDF = null;
-    }
-  }
+  update() {}
 
   render() {
     this.renderer.clear();
@@ -408,10 +306,7 @@ export class LevelEditor {
       pattern: this.renderer.terrainPattern,
       mode: this.renderer.terrainRenderMode
     });
-    
-    if (this.renderer.showCollisionMesh && this.level.terrain.collisionMesh) {
-      this.renderer.terrain.renderCollisionMesh(this.level.terrain.collisionMesh, this.camera);
-    }
+    if (this.renderer.showCollisionMesh) this.renderer.terrain.renderCollisionMesh(this.level.terrain.collisionMesh, this.camera);
     this.renderer.entities.renderEntities(this.level, this.camera);
   }
 }
