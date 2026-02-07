@@ -23,14 +23,9 @@ function startGame(levelIndex) {
     game = new Game(canvas);
     game.level = level;
     game.level.buildSDF();
-
-    // Ensure active key fragments come from the loaded level so they render correctly
-    game.activeKeyFragments = [...level.keyFragments];
-
+    game.gameState = new (await import('./src/systems/GameState.js')).GameState(level);
     game.fishbowl.position = level.startPosition.clone();
     game.collisionDetector.terrain = level.terrain;
-
-    // Re-init camera and background for new level size
     game.camera.setLevelSize(level.width, level.height);
     game.backgroundSystem.generate(level.width);
 
@@ -68,20 +63,16 @@ function startEditor() {
   );
 }
 
-function loadCustomLevel(levelData) {
+async function loadCustomLevel(levelData) {
   currentMode = 'game';
   const level = Level.fromJSON(levelData);
   game = new Game(canvas);
   game.level = level;
   game.level.buildSDF();
-
-  // Ensure active key fragments come from the loaded level so they render correctly
-  game.activeKeyFragments = [...level.keyFragments];
-
+  const { GameState } = await import('./src/systems/GameState.js');
+  game.gameState = new GameState(level);
   game.fishbowl.position = level.startPosition.clone();
   game.collisionDetector.terrain = level.terrain;
-  
-  // Re-init camera and background for new level size
   game.camera.setLevelSize(level.width, level.height);
   game.backgroundSystem.generate(level.width);
   
