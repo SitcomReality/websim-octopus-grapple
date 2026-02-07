@@ -156,13 +156,19 @@ export class Game {
     this.backgroundSystem.render(this.camera);
     
     this.renderer.clear();
-    this.renderer.renderTerrain(this.level.terrain, this.camera, false, this.level.terrainSDF);
-    this.renderer.renderEntities(this.level, this.camera, this.gameState.activeKeyFragments);
-    this.renderer.renderTentacle(this.tentacle, this.fishbowl, this.camera);
-    this.renderer.renderFishbowl(this.fishbowl, this.camera);
+    
+    this.renderer.terrain.render(this.level.terrain, this.camera, {
+      sdfField: this.level.terrainSDF,
+      pattern: this.renderer.terrainPattern,
+      mode: this.renderer.terrainRenderMode
+    });
+
+    this.renderer.entities.renderEntities(this.level, this.camera, this.gameState.activeKeyFragments);
+    this.renderer.tentacle.render(this.tentacle, this.fishbowl, this.camera);
+    this.renderer.entities.renderFishbowl(this.fishbowl, this.camera, this.renderer.bowlopusSprite);
     
     if (this.aimController.shouldShowReticle(this.tentacle)) {
-      this.renderer.renderReticle(this.fishbowl, this.aimController.getReticleAngle(), this.camera);
+      this.renderer.entities.renderReticle(this.fishbowl, this.aimController.getReticleAngle(), this.camera);
     }
 
     const debugInfo = this.gameState.getDebugInfo(this.fishbowl, this.tentacle, this.timeController.timeScale);

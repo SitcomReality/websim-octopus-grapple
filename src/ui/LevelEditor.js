@@ -402,10 +402,16 @@ export class LevelEditor {
 
   render() {
     this.renderer.clear();
-    this.renderer.renderTerrain(this.level.terrain, this.camera, true, this.level.terrainSDF);
+    this.renderer.terrain.render(this.level.terrain, this.camera, {
+      showGrid: true,
+      sdfField: this.level.terrainSDF,
+      pattern: this.renderer.terrainPattern,
+      mode: this.renderer.terrainRenderMode
+    });
+    
     if (this.renderer.showCollisionMesh && this.level.terrain.collisionMesh) {
-      this.renderer.renderCollisionMesh(this.level.terrain.collisionMesh, this.camera);
+      this.renderer.terrain.renderCollisionMesh(this.level.terrain.collisionMesh, this.camera);
     }
-    this.renderer.renderEntities(this.level, this.camera);
+    this.renderer.entities.renderEntities(this.level, this.camera);
   }
 }

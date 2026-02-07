@@ -1,13 +1,21 @@
 import { RENDERING, TERRAIN_TYPES, EDITOR } from '../utils/constants.js';
+import { RenderUtils } from './RenderUtils.js';
 
 export class TerrainRenderer {
   constructor(ctx) {
     this.ctx = ctx;
   }
 
-  render(terrain, camera, showGrid = false, sdfField = null, terrainPattern = null, mode = 'grid') {
+  render(terrain, camera, options = {}) {
+    const { 
+      showGrid = false, 
+      sdfField = null, 
+      pattern = null, 
+      mode = 'grid' 
+    } = options;
+
     if (mode === 'sdf' && sdfField) {
-      this.renderSDF(sdfField, camera, terrainPattern);
+      this.renderSDF(sdfField, camera, pattern);
       if (terrain.collisionMesh) {
         this.renderBorders(terrain.collisionMesh, camera);
       }
@@ -15,53 +23,10 @@ export class TerrainRenderer {
       return;
     }
 
-    this.ctx.save();
-    if (camera) {
-      this.ctx.translate(-camera.position.x, -camera.position.y);
-    }
-
-    let startX = 0;
-    let endX = terrain.cols;
-    if (camera) {
-      startX = Math.floor(camera.position.x / terrain.cellSize);
-      endX = Math.ceil((camera.position.x + camera.viewport.width) / terrain.cellSize) + 1;
-      startX = Math.max(0, startX);
-      endX = Math.min(terrain.cols, endX);
-    }
-
-    for (let y = 0; y < terrain.rows; y++) {
-      for (let x = startX; x < endX; x++) {
-        const cellType = terrain.getCell(x, y);
-        if (cellType !== TERRAIN_TYPES.AIR) {
-          switch (cellType) {
-            case TERRAIN_TYPES.SOLID:
-              this.ctx.fillStyle = terrainPattern || RENDERING.TERRAIN_COLOR;
-              break;
-            case TERRAIN_TYPES.SLIPPERY:
-              this.ctx.fillStyle = RENDERING.TERRAIN_SLIPPERY_COLOR;
-              break;
-            case TERRAIN_TYPES.NON_ATTACHABLE:
-              this.ctx.fillStyle = RENDERING.TERRAIN_NON_ATTACHABLE_COLOR;
-              break;
-          }
-
-          const quad = terrain.getCellQuad(x, y);
-          if (quad) {
-            this.ctx.beginPath();
-            this.ctx.moveTo(quad[0].x, quad[0].y);
-            this.ctx.lineTo(quad[1].x, quad[1].y);
-            this.ctx.lineTo(quad[2].x, quad[2].y);
-            this.ctx.lineTo(quad[3].x, quad[3].y);
-            this.ctx.closePath();
-            this.ctx.strokeStyle = this.ctx.fillStyle;
-            this.ctx.lineWidth = 1;
-            this.ctx.fill();
-            this.ctx.stroke();
-          }
-        }
-      }
-    }
-    this.ctx.restore();
+    // Grid/Cell Mode
+    RenderUtils.withCamera(this.ctx, camera, () => {
+      this.renderCells(terrain, camera, pattern);
+    });
 
     if (terrain.collisionMesh) {
       this.renderBorders(terrain.collisionMesh, camera);
@@ -69,135 +34,180 @@ export class TerrainRenderer {
     if (showGrid) this.renderGrid(terrain, camera);
   }
 
-  renderBorders(collisionMesh, camera) {
-    if (!collisionMesh || !collisionMesh.edges) return;
-    this.ctx.save();
-    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
+  renderCells(terrain, camera, pattern) {
+    let startX = 0, endX = terrain.cols;
+    let startY = 0, endY = terrain.rows;
 
-    this.ctx.lineCap = 'round';
-    this.ctx.lineJoin = 'round';
-    const viewportPadding = 30;
+    if (camera) {
+      const pad = 1;
+      startX = Math.max(0, Math.floor(camera.position.x / terrain.cellSize) - pad);
+      endX = Math.min(terrain.cols, Math.ceil((camera.position.x + camera.viewport.width) / terrain.cellSize) + pad);
+      startY = Math.max(0, Math.floor(camera.position.y / terrain.cellSize) - pad);
+      endY = Math.min(terrain.rows, Math.ceil((camera.position.y + camera.viewport.height) / terrain.cellSize) + pad);
+    }
 
-    collisionMesh.edges.forEach(edge => {
-      if (camera) {
-        const minX = Math.min(edge.p1.x, edge.p2.x);
-        const maxX = Math.max(edge.p1.x, edge.p2.x);
-        const minY = Math.min(edge.p1.y, edge.p2.y);
-        const maxY = Math.max(edge.p1.y, edge.p2.y);
-        if (maxX < camera.position.x - viewportPadding || 
-            minX > camera.position.x + camera.viewport.width + viewportPadding ||
-            maxY < camera.position.y - viewportPadding || 
-            minY > camera.position.y + camera.viewport.height + viewportPadding) {
-          return;
+    for (let y = startY; y < endY; y++) {
+      for (let x = startX; x < endX; x++) {
+        const cellType = terrain.getCell(x, y);
+        if (cellType === TERRAIN_TYPES.AIR) continue;
+
+        switch (cellType) {
+          case TERRAIN_TYPES.SOLID:
+            this.ctx.fillStyle = pattern || RENDERING.TERRAIN_COLOR;
+            break;
+          case TERRAIN_TYPES.SLIPPERY:
+            this.ctx.fillStyle = RENDERING.TERRAIN_SLIPPERY_COLOR;
+            break;
+          case TERRAIN_TYPES.NON_ATTACHABLE:
+            this.ctx.fillStyle = RENDERING.TERRAIN_NON_ATTACHABLE_COLOR;
+            break;
+        }
+
+        const quad = terrain.getCellQuad(x, y);
+        if (quad) {
+          this.ctx.beginPath();
+          this.ctx.moveTo(quad[0].x, quad[0].y);
+          this.ctx.lineTo(quad[1].x, quad[1].y);
+          this.ctx.lineTo(quad[2].x, quad[2].y);
+          this.ctx.lineTo(quad[3].x, quad[3].y);
+          this.ctx.closePath();
+          this.ctx.fill();
+          this.ctx.stroke();
         }
       }
+    }
+  }
 
-      const n = edge.normal;
-      const p1 = edge.p1;
-      const p2 = edge.p2;
-      const fillWidth = Math.abs(n.y) * 16 + 4;
-      const isTop = n.y < -0.1;
-      const color = isTop ? RENDERING.TERRAIN_BORDER_TOP : RENDERING.TERRAIN_BORDER_BOTTOM;
+  renderBorders(collisionMesh, camera) {
+    if (!collisionMesh) return;
 
-      this.ctx.lineWidth = fillWidth;
-      this.ctx.strokeStyle = color;
-      this.ctx.beginPath();
-      this.ctx.moveTo(p1.x - n.x * fillWidth / 2, p1.y - n.y * fillWidth / 2);
-      this.ctx.lineTo(p2.x - n.x * fillWidth / 2, p2.y - n.y * fillWidth / 2);
-      this.ctx.stroke();
+    RenderUtils.withCamera(this.ctx, camera, () => {
+      this.ctx.lineCap = 'round';
+      this.ctx.lineJoin = 'round';
+      
+      const padding = 50;
+      // Optimization: Use spatial query if available (Phase 1/3 feature)
+      // This drastically reduces iteration count on large levels
+      const edges = camera && collisionMesh.getEdgesInAABB
+        ? collisionMesh.getEdgesInAABB(
+            camera.position.x - padding, 
+            camera.position.y - padding, 
+            camera.position.x + camera.viewport.width + padding, 
+            camera.position.y + camera.viewport.height + padding
+          )
+        : collisionMesh.edges;
 
-      this.ctx.lineWidth = 2;
-      this.ctx.strokeStyle = RENDERING.TERRAIN_BORDER_OUTLINE;
-      this.ctx.beginPath();
-      this.ctx.moveTo(p1.x, p1.y);
-      this.ctx.lineTo(p2.x, p2.y);
-      this.ctx.stroke();
+      edges.forEach(edge => {
+        const { p1, p2, normal } = edge;
+        const fillWidth = Math.abs(normal.y) * 16 + 4;
+        const isTop = normal.y < -0.1;
+        
+        // Draw Fill
+        this.ctx.lineWidth = fillWidth;
+        this.ctx.strokeStyle = isTop ? RENDERING.TERRAIN_BORDER_TOP : RENDERING.TERRAIN_BORDER_BOTTOM;
+        this.ctx.beginPath();
+        this.ctx.moveTo(p1.x - normal.x * fillWidth / 2, p1.y - normal.y * fillWidth / 2);
+        this.ctx.lineTo(p2.x - normal.x * fillWidth / 2, p2.y - normal.y * fillWidth / 2);
+        this.ctx.stroke();
 
-      this.ctx.lineWidth = 2;
-      this.ctx.strokeStyle = RENDERING.TERRAIN_BORDER_INNER;
-      this.ctx.beginPath();
-      this.ctx.moveTo(p1.x - n.x * (fillWidth - 1), p1.y - n.y * (fillWidth - 1));
-      this.ctx.lineTo(p2.x - n.x * (fillWidth - 1), p2.y - n.y * (fillWidth - 1));
-      this.ctx.stroke();
+        // Draw Outline
+        this.ctx.lineWidth = 2;
+        this.ctx.strokeStyle = RENDERING.TERRAIN_BORDER_OUTLINE;
+        this.ctx.beginPath();
+        this.ctx.moveTo(p1.x, p1.y);
+        this.ctx.lineTo(p2.x, p2.y);
+        this.ctx.stroke();
+
+        // Draw Inner Detail
+        this.ctx.strokeStyle = RENDERING.TERRAIN_BORDER_INNER;
+        this.ctx.beginPath();
+        this.ctx.moveTo(p1.x - normal.x * (fillWidth - 1), p1.y - normal.y * (fillWidth - 1));
+        this.ctx.lineTo(p2.x - normal.x * (fillWidth - 1), p2.y - normal.y * (fillWidth - 1));
+        this.ctx.stroke();
+      });
     });
-    this.ctx.restore();
   }
 
   renderGrid(terrain, camera) {
-    this.ctx.save();
-    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
-    this.ctx.strokeStyle = `rgba(255, 255, 255, ${EDITOR.GRID_OPACITY})`;
-    this.ctx.lineWidth = 1;
+    RenderUtils.withCamera(this.ctx, camera, () => {
+      this.ctx.strokeStyle = `rgba(255, 255, 255, ${EDITOR.GRID_OPACITY})`;
+      this.ctx.lineWidth = 1;
 
-    let startX = 0, endX = terrain.cols;
-    if (camera) {
-      startX = Math.max(0, Math.floor(camera.position.x / terrain.cellSize));
-      endX = Math.min(terrain.cols, Math.ceil((camera.position.x + camera.viewport.width) / terrain.cellSize) + 1);
-    }
+      // Calculate visible grid area
+      const viewLeft = camera ? camera.position.x : 0;
+      const viewTop = camera ? camera.position.y : 0;
+      const viewRight = camera ? camera.position.x + camera.viewport.width : terrain.width;
+      const viewBottom = camera ? camera.position.y + camera.viewport.height : terrain.height;
 
-    for (let x = startX; x <= endX; x++) {
+      const startCol = Math.max(0, Math.floor(viewLeft / terrain.cellSize));
+      const endCol = Math.min(terrain.cols, Math.ceil(viewRight / terrain.cellSize));
+      const startRow = Math.max(0, Math.floor(viewTop / terrain.cellSize));
+      const endRow = Math.min(terrain.rows, Math.ceil(viewBottom / terrain.cellSize));
+
       this.ctx.beginPath();
-      this.ctx.moveTo(x * terrain.cellSize, 0);
-      this.ctx.lineTo(x * terrain.cellSize, terrain.rows * terrain.cellSize);
+      // Vertical lines
+      for (let x = startCol; x <= endCol; x++) {
+        this.ctx.moveTo(x * terrain.cellSize, viewTop);
+        this.ctx.lineTo(x * terrain.cellSize, viewBottom);
+      }
+      // Horizontal lines
+      for (let y = startRow; y <= endRow; y++) {
+        this.ctx.moveTo(viewLeft, y * terrain.cellSize);
+        this.ctx.lineTo(viewRight, y * terrain.cellSize);
+      }
       this.ctx.stroke();
-    }
-    const viewLeft = camera ? camera.position.x : 0;
-    const viewRight = camera ? camera.position.x + camera.viewport.width : terrain.width;
-    for (let y = 0; y <= terrain.rows; y++) {
-      this.ctx.beginPath();
-      this.ctx.moveTo(viewLeft, y * terrain.cellSize);
-      this.ctx.lineTo(viewRight, y * terrain.cellSize);
-      this.ctx.stroke();
-    }
-    this.ctx.restore();
+    });
   }
 
-  renderSDF(sdf, camera, terrainPattern) {
-    this.ctx.save();
-    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
+  renderSDF(sdf, camera, pattern) {
+    RenderUtils.withCamera(this.ctx, camera, () => {
+      const step = 8;
+      const viewX = camera ? camera.position.x : 0;
+      const viewY = camera ? camera.position.y : 0;
+      const viewW = camera ? camera.viewport.width : sdf.width;
+      const viewH = camera ? camera.viewport.height : sdf.height;
 
-    const step = 8;
-    const viewportX = camera ? camera.position.x : 0;
-    const viewportY = camera ? camera.position.y : 0;
-    const width = camera ? camera.viewport.width : sdf.width;
-    const height = camera ? camera.viewport.height : sdf.height;
+      const startX = Math.floor(viewX / step) * step;
+      const startY = Math.floor(viewY / step) * step;
 
-    const startX = Math.floor(viewportX / step) * step;
-    const startY = Math.floor(viewportY / step) * step;
+      for (let y = startY; y < startY + viewH + step; y += step) {
+        for (let x = startX; x < startX + viewW + step; x += step) {
+          const dist = sdf.sample(x, y);
+          if (dist > 0) continue; // Skip air
 
-    for (let y = startY; y < startY + height + step; y += step) {
-      for (let x = startX; x < startX + width + step; x += step) {
-        const dist = sdf.sample(x, y);
-        if (dist <= 0) {
-          const type = sdf.getMaterial(Math.floor(x / sdf.resolution), Math.floor(y / sdf.resolution));
-          switch (type) {
-            case TERRAIN_TYPES.SLIPPERY: this.ctx.fillStyle = RENDERING.TERRAIN_SLIPPERY_COLOR; break;
-            case TERRAIN_TYPES.NON_ATTACHABLE: this.ctx.fillStyle = RENDERING.TERRAIN_NON_ATTACHABLE_COLOR; break;
-            default: this.ctx.fillStyle = terrainPattern || RENDERING.TERRAIN_COLOR; break;
+          // Determine material
+          const mat = sdf.getMaterial(Math.floor(x / sdf.resolution), Math.floor(y / sdf.resolution));
+          
+          if (mat === TERRAIN_TYPES.SLIPPERY) {
+            this.ctx.fillStyle = RENDERING.TERRAIN_SLIPPERY_COLOR;
+          } else if (mat === TERRAIN_TYPES.NON_ATTACHABLE) {
+            this.ctx.fillStyle = RENDERING.TERRAIN_NON_ATTACHABLE_COLOR;
+          } else {
+            this.ctx.fillStyle = pattern || RENDERING.TERRAIN_COLOR;
           }
+          
           this.ctx.fillRect(x, y, step, step);
         }
       }
-    }
-    this.ctx.restore();
+    });
   }
 
   renderCollisionMesh(collisionMesh, camera) {
     if (!collisionMesh || !collisionMesh.edges) return;
-    this.ctx.save();
-    if (camera) this.ctx.translate(-camera.position.x, -camera.position.y);
-    this.ctx.lineWidth = 2;
-    collisionMesh.edges.forEach(edge => {
-      switch (edge.material) {
-        case 'slippery': this.ctx.strokeStyle = 'rgba(80, 200, 255, 0.9)'; break;
-        case 'non_attachable': this.ctx.strokeStyle = 'rgba(200, 80, 80, 0.9)'; break;
-        default: this.ctx.strokeStyle = 'rgba(120, 255, 160, 0.9)'; break;
-      }
-      this.ctx.beginPath();
-      this.ctx.moveTo(edge.p1.x, edge.p1.y);
-      this.ctx.lineTo(edge.p2.x, edge.p2.y);
-      this.ctx.stroke();
+    
+    RenderUtils.withCamera(this.ctx, camera, () => {
+      this.ctx.lineWidth = 2;
+      collisionMesh.edges.forEach(edge => {
+        switch (edge.material) {
+          case 'slippery': this.ctx.strokeStyle = 'rgba(80, 200, 255, 0.9)'; break;
+          case 'non_attachable': this.ctx.strokeStyle = 'rgba(200, 80, 80, 0.9)'; break;
+          default: this.ctx.strokeStyle = 'rgba(120, 255, 160, 0.9)'; break;
+        }
+        this.ctx.beginPath();
+        this.ctx.moveTo(edge.p1.x, edge.p1.y);
+        this.ctx.lineTo(edge.p2.x, edge.p2.y);
+        this.ctx.stroke();
+      });
     });
-    this.ctx.restore();
   }
 }
