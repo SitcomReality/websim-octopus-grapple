@@ -13,6 +13,7 @@ import { GameState } from '../systems/GameState.js';
 import { GroundControl } from '../controls/GroundControl.js';
 import { AirControl } from '../controls/AirControl.js';
 import { TentacleControl } from '../controls/TentacleControl.js';
+import { RopeSolver } from '../systems/RopeSolver.js';
 import { PHYSICS, TENTACLE } from '../utils/constants.js';
 
 export class Game {
@@ -134,7 +135,8 @@ export class Game {
     this.physics.integrateVelocity(this.fishbowl, scaledDt);
 
     if (this.tentacle.isAttached) {
-      this.tentacle.updateWrapping(
+      RopeSolver.update(
+        this.tentacle,
         this.level.terrain.collisionMesh,
         this.fishbowl,
         this.input,
