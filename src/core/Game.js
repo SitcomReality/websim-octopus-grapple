@@ -129,7 +129,7 @@ export class Game {
       this.fishbowl.angularVelocity *= 0.98;
     }
 
-    this.fishbowl.update(scaledDt);
+    this.fishbowl.update(scaledDt, this.physics);
     this.gameState.update(this.fishbowl);
     this.physics.integrateVelocity(this.fishbowl, scaledDt);
 

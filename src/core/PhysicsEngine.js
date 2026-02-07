@@ -19,18 +19,31 @@ export class PhysicsEngine {
   }
 
   integrateAngularVelocity(entity, dt) {
-    if (entity.angularVelocity !== undefined) {
-      entity.rotation += entity.angularVelocity * dt;
-      
-      // Normalize rotation to -PI to PI to prevent overflow over long sessions
-      while (entity.rotation > Math.PI) entity.rotation -= Math.PI * 2;
-      while (entity.rotation < -Math.PI) entity.rotation += Math.PI * 2;
-    }
+    entity.rotation += entity.angularVelocity * dt;
+    // Normalize rotation to -PI to PI
+    entity.rotation = ((entity.rotation + Math.PI) % (Math.PI * 2)) - Math.PI;
   }
 
-  applyAngularFriction(entity, frictionCoefficient) {
-    if (entity.angularVelocity !== undefined) {
-      entity.angularVelocity *= frictionCoefficient;
+  applyAngularFriction(entity, friction) {
+    entity.angularVelocity *= friction;
+  }
+
+  /**
+   * Applies an upright restorative spring to keep the entity from over-tilting.
+   */
+  applyUprightSpring(entity, dt) {
+    const springK = 120;
+    const damping = 15;
+    const torque = -springK * entity.rotation - damping * entity.angularVelocity;
+    entity.angularVelocity += torque * dt;
+
+    const maxTilt = Math.PI / 4;
+    if (entity.rotation > maxTilt) {
+      entity.rotation = maxTilt;
+      entity.angularVelocity = Math.min(0, entity.angularVelocity);
+    } else if (entity.rotation < -maxTilt) {
+      entity.rotation = -maxTilt;
+      entity.angularVelocity = Math.max(0, entity.angularVelocity);
     }
   }
 }
