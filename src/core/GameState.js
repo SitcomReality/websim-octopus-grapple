@@ -1,5 +1,3 @@
-import { Vector2D } from '../utils/Vector2D.js';
-
 /**
  * Manages game state: win/lose conditions, collectibles, boundaries.
  */
@@ -12,6 +10,7 @@ export class GameState {
 
   update(fishbowl) {
     // Collect key fragments
+    // Reverse loop to allow splicing
     for (let i = this.activeKeyFragments.length - 1; i >= 0; i--) {
       if (fishbowl.position.distance(this.activeKeyFragments[i]) < fishbowl.radius + 15) {
         this.activeKeyFragments.splice(i, 1);

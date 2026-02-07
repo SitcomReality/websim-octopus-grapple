@@ -6,20 +6,17 @@ import { TentacleRenderer } from '../renderer/TentacleRenderer.js';
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false }); // Optimize for opaque background
+    this.ctx = canvas.getContext('2d', { alpha: false });
     this.canvas.width = RENDERING.CANVAS_WIDTH;
     this.canvas.height = RENDERING.CANVAS_HEIGHT;
     this.ctx.imageSmoothingEnabled = false;
 
-    // Load Resources
     this._loadResources();
 
-    // Sub-renderers (exposed publicly to remove pass-through boilerplate)
     this.terrain = new TerrainRenderer(this.ctx);
     this.entities = new EntityRenderer(this.ctx);
     this.tentacle = new TentacleRenderer(this.ctx);
 
-    // Renderer State
     this.terrainRenderMode = 'grid'; // 'grid' or 'sdf'
     this.showCollisionMesh = false;
   }

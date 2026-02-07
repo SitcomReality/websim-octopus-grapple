@@ -1,11 +1,10 @@
 import { Vector2D } from '../utils/Vector2D.js';
-import { RENDERING } from '../utils/constants.js';
 
 export class Camera {
   constructor(width, height) {
     this.position = new Vector2D(0, 0);
     this.viewport = { width, height };
-    this.bounds = { width: width, height: height }; // Default to viewport size
+    this.bounds = { width, height };
   }
 
   setLevelSize(width, height) {

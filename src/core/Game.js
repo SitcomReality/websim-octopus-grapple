@@ -4,29 +4,27 @@ import { Level } from '../level/Level.js';
 import { LevelFactory } from '../level/LevelFactory.js';
 import { PhysicsEngine } from './PhysicsEngine.js';
 import { TimeController } from './TimeController.js';
-import { CollisionDetector } from '../systems/CollisionDetector.js';
-import { Renderer } from '../systems/Renderer.js';
-import { Camera } from '../systems/Camera.js';
-import { BackgroundSystem } from '../systems/BackgroundSystem.js';
-import { InputManager } from '../systems/InputManager.js';
-import { AimController } from '../systems/AimController.js';
-import { GameState } from '../systems/GameState.js';
-import { ControlSystem } from '../systems/ControlSystem.js';
-import { RopeSolver } from '../systems/RopeSolver.js';
+import { CollisionDetector } from '../physics/CollisionDetector.js';
+import { Renderer } from './Renderer.js';
+import { Camera } from './Camera.js';
+import { Background } from '../renderer/Background.js';
+import { Input } from './Input.js';
+import { AimController } from '../controllers/AimController.js';
+import { GameState } from './GameState.js';
+import { ControlSystem } from '../physics/ControlSystem.js';
+import { RopeSolver } from '../physics/RopeSolver.js';
 import { PHYSICS, TENTACLE } from '../utils/constants.js';
 
 export class Game {
   constructor(canvas, level = null) {
     this.renderer = new Renderer(canvas);
-    this.input = new InputManager();
+    this.input = new Input();
     this.physics = new PhysicsEngine();
     this.timeController = new TimeController();
     this.aimController = new AimController();
     
-    // Use injected level or fallback to test level
     this.level = level || LevelFactory.createTestLevel();
     
-    // Ensure critical data is ready
     if (!this.level.terrainSDF) {
       this.level.buildSDF();
     }
@@ -34,14 +32,12 @@ export class Game {
     this.gameState = new GameState(this.level);
     this.collisionDetector = new CollisionDetector(this.level.terrain);
     
-    // Setup Camera
     this.camera = new Camera(canvas.width, canvas.height);
     this.camera.setLevelSize(this.level.width, this.level.height);
 
-    // Setup Background
     const bgCanvas = document.getElementById('bg-canvas');
-    this.backgroundSystem = new BackgroundSystem(bgCanvas);
-    this.backgroundSystem.generate(this.level.width);
+    this.background = new Background(bgCanvas);
+    this.background.generate(this.level.width);
 
     this.fishbowl = new Fishbowl(this.level.startPosition.x, this.level.startPosition.y);
     this.tentacle = new Tentacle();
@@ -53,16 +49,14 @@ export class Game {
   update(dt) {
     if (this.gameState.gameOver) return;
 
-    // Update time dilation
     this.timeController.update(this.fishbowl.velocity, this.fishbowl.angularVelocity, this.tentacle.isAttached);
     const timeScale = this.timeController.getTimeScale();
     const scaledDt = dt * timeScale;
 
     this.camera.follow(this.fishbowl, dt);
-    this.backgroundSystem.update(dt, timeScale);
+    this.background.update(dt, timeScale);
     this.aimController.update(this.fishbowl, this.tentacle, this.input, scaledDt);
 
-    // Facing direction logic
     const isMovingHorizontal = this.input.isLeft() || this.input.isRight();
     const canChangeFacing = this.fishbowl.isGrounded || (this.aimController.mode === 'MANUAL' && !this.tentacle.isAttached);
     
@@ -73,13 +67,11 @@ export class Game {
     const firePressed = this.input.isFire();
     const jumpPressed = this.input.isJump();
 
-    // Tentacle firing
     if (firePressed && !this.prevFirePressed && !this.tentacle.isActive) {
       const worldLaunchAngle = this.aimController.getWorldLaunchAngle(this.fishbowl);
       this.tentacle.launch(this.fishbowl.position, worldLaunchAngle, TENTACLE.MAX_LENGTH);
     }
 
-    // Tentacle flying update
     if (this.tentacle.isActive && !this.tentacle.isAttached) {
       const stillFlying = this.tentacle.updateFlying(this.fishbowl.position, scaledDt);
       if (stillFlying) {
@@ -99,7 +91,6 @@ export class Game {
       }
     }
 
-    // Apply controls and state-specific physics
     ControlSystem.apply(this.fishbowl, this.tentacle, this.input, scaledDt);
 
     if (this.tentacle.isAttached) {
@@ -149,7 +140,7 @@ export class Game {
   }
 
   render() {
-    this.backgroundSystem.render(this.camera);
+    this.background.render(this.camera);
     
     this.renderer.clear();
     

@@ -1,6 +1,6 @@
 import { Level } from '../level/Level.js';
-import { Renderer } from '../systems/Renderer.js';
-import { Camera } from '../systems/Camera.js';
+import { Renderer } from '../core/Renderer.js';
+import { Camera } from '../core/Camera.js';
 import { RENDERING, TERRAIN_TYPES, COLLISION } from '../utils/constants.js';
 import { Vector2D } from '../utils/Vector2D.js';
 

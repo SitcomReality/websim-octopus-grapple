@@ -1,23 +1,28 @@
-export class InputManager {
+export class Input {
   constructor() {
-    this.keys = {};
+    this.keys = new Set();
     this.setupListeners();
   }
 
   setupListeners() {
+    // We normalize to lowercase for consistent checking
     window.addEventListener('keydown', (e) => {
-      this.keys[e.key.toLowerCase()] = true;
-      this.keys[e.code] = true;
+      this.keys.add(e.key.toLowerCase());
+      this.keys.add(e.code);
     });
 
     window.addEventListener('keyup', (e) => {
-      this.keys[e.key.toLowerCase()] = false;
-      this.keys[e.code] = false;
+      this.keys.delete(e.key.toLowerCase());
+      this.keys.delete(e.code);
     });
   }
 
   isPressed(key) {
-    return this.keys[key.toLowerCase()] || this.keys[key] || false;
+    return this.keys.has(key.toLowerCase()) || this.keys.has(key);
+  }
+
+  isAny(keys) {
+    return keys.some(k => this.keys.has(k));
   }
 
   isLeft() {

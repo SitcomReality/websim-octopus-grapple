@@ -3,7 +3,6 @@ import { PHYSICS } from '../utils/constants.js';
 
 /**
  * Unified system for handling player movement across all states (ground, air, swinging).
- * Consolidates logic from previous discrete control classes to reduce redundancy.
  */
 export class ControlSystem {
   static apply(fishbowl, tentacle, input, dt) {
@@ -43,7 +42,6 @@ export class ControlSystem {
     const dist = toBowl.magnitude();
     if (dist < 1) return;
 
-    // Calculate tangent vector for circular motion
     const tangent = new Vector2D(-toBowl.y / dist, toBowl.x / dist);
     
     let forceMag = 0;
@@ -51,7 +49,6 @@ export class ControlSystem {
     if (input.isRight()) forceMag -= PHYSICS.SWING_TORQUE;
 
     if (forceMag !== 0) {
-      // Scale by 1/dist to simulate torque (longer rope = slower angular acceleration for same force)
       const accel = tangent.multiply(forceMag * dt / dist);
       fishbowl.addVelocity(accel);
       fishbowl.angularVelocity -= forceMag * 0.0005 * dt;

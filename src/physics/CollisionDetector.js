@@ -1,6 +1,8 @@
 import { Vector2D } from '../utils/Vector2D.js';
 import { COLLISION } from '../utils/constants.js';
 
+const MAX_PHYSICS_SPEED = 3000;
+
 export class CollisionDetector {
   constructor(terrain) {
     this.terrain = terrain;
@@ -8,8 +10,6 @@ export class CollisionDetector {
 
   /**
    * Edge-based circle collision against the terrain collision mesh.
-   * Uses TerrainEdge normals so responses are consistent with the mesh.
-   * This method is now fully mesh-based and no longer relies on the Terrain grid.
    */
   checkFishbowlTerrain(fishbowl) {
     const radius = fishbowl.radius;
@@ -22,25 +22,30 @@ export class CollisionDetector {
     }
 
     const mesh = this.terrain.collisionMesh;
-
-    // Run resolution multiple times per frame for stability in corners
     const iterations = 4;
+    
     for (let it = 0; it < iterations; it++) {
       const pos = fishbowl.position;
-
+      
       // Simple AABB around the bowl to prefilter edges
-      const minX = pos.x - radius - 2;
-      const maxX = pos.x + radius + 2;
-      const minY = pos.y - radius - 2;
-      const maxY = pos.y + radius + 2;
+      const pad = 2;
+      const minX = pos.x - radius - pad;
+      const maxX = pos.x + radius + pad;
+      const minY = pos.y - radius - pad;
+      const maxY = pos.y + radius + pad;
 
       const candidateEdges = mesh.getEdgesInAABB(minX, minY, maxX, maxY);
+      
+      // If no edges nearby in first iteration, we are definitely safe
+      if (it === 0 && candidateEdges.length === 0) {
+        break;
+      }
+
       let deepestCollision = null;
       let maxPenetration = -Infinity;
 
       for (let i = 0; i < candidateEdges.length; i++) {
         const edge = candidateEdges[i];
-        // Non-attachable still collides physically; no material filter here
         const collision = this.checkCircleEdge(pos, radius, edge);
         if (collision && collision.penetration > maxPenetration) {
           maxPenetration = collision.penetration;
@@ -58,12 +63,10 @@ export class CollisionDetector {
 
         // Reflect velocity along the normal
         const dot = fishbowl.velocity.dot(deepestCollision.normal);
-        // Only reflect if hitting with enough speed to avoid micro-bounce jitter
+        
         if (dot < -5) {
           const impactSpeed = -dot;
           
-          // Boost bounciness for high-speed impacts to create a "yeet" effect.
-          // We use a super-elastic coefficient (> 1.0) at high speeds for extra juice.
           let effectiveRestitution = COLLISION.BOUNCE_DAMPING;
           if (impactSpeed > 500) {
             effectiveRestitution = Math.min(1.15, effectiveRestitution + 0.3);
@@ -74,16 +77,14 @@ export class CollisionDetector {
           );
           fishbowl.velocity = fishbowl.velocity.add(response);
 
-          // Safety: Clamp the resulting velocity to prevent physics explosions,
-          // particularly when the fishbowl is squeezed between a wall and a short rope.
-          const maxSpeed = 3000;
+          // Safety clamp
           const currentSpeed = fishbowl.velocity.magnitude();
-          if (currentSpeed > maxSpeed) {
-            fishbowl.velocity = fishbowl.velocity.multiply(maxSpeed / currentSpeed);
+          if (currentSpeed > MAX_PHYSICS_SPEED) {
+            fishbowl.velocity = fishbowl.velocity.multiply(MAX_PHYSICS_SPEED / currentSpeed);
           }
         }
 
-        // Grounding check purely from mesh normals
+        // Grounding check
         if (deepestCollision.normal.y < -0.6) {
           isGrounded = true;
         }
@@ -97,29 +98,30 @@ export class CollisionDetector {
     return hasCollided;
   }
 
-  /**
-   * Circle vs TerrainEdge collision using the mesh's stored normal.
-   */
   checkCircleEdge(circlePos, radius, edge) {
     const p1 = edge.p1;
     const p2 = edge.p2;
-    const line = p2.subtract(p1);
-    const lineLenSq = line.x * line.x + line.y * line.y;
+    const lineX = p2.x - p1.x;
+    const lineY = p2.y - p1.y;
+    const lineLenSq = lineX * lineX + lineY * lineY;
+    
     if (lineLenSq === 0) return null;
 
-    let t =
-      ((circlePos.x - p1.x) * line.x + (circlePos.y - p1.y) * line.y) /
-      lineLenSq;
+    let t = ((circlePos.x - p1.x) * lineX + (circlePos.y - p1.y) * lineY) / lineLenSq;
     t = Math.max(0, Math.min(1, t));
 
-    const closest = new Vector2D(p1.x + t * line.x, p1.y + t * line.y);
-    const dist = circlePos.distance(closest);
+    const closestX = p1.x + t * lineX;
+    const closestY = p1.y + t * lineY;
+    
+    const dx = circlePos.x - closestX;
+    const dy = circlePos.y - closestY;
+    const dist = Math.sqrt(dx * dx + dy * dy);
 
     if (dist < radius) {
       return {
-        normal: edge.normal, // use mesh normal (points toward air)
+        normal: edge.normal, 
         penetration: radius - dist + 0.1,
-        point: closest
+        point: new Vector2D(closestX, closestY)
       };
     }
 
