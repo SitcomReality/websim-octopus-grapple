@@ -5,17 +5,21 @@ export class TimeController {
     this.timeScale = 1.0;
     this.targetTimeScale = 1.0;
     this.smoothing = 0.1;
-    // smoothing to use when tentacle is attached for quicker ease back to 1.0
-    this.attachedSmoothing = 0.4;
   }
 
-  // added isAttached flag - when true, ignore speed and ease toward normal time
-  update(fishbowlVelocity, fishbowlAngularVelocity, isAttached = false) {
+  /**
+   * Updates the timescale.
+   * When attached, time recovers linearly to 1.0 based on ATTACHED_RECOVERY_RATE.
+   */
+  update(fishbowlVelocity, fishbowlAngularVelocity, isAttached = false, dt = 0.016) {
     if (isAttached) {
-      // Force target to normal time and use faster smoothing for a quick but smooth return
-      this.targetTimeScale = TIME_DILATION.MAX_SCALE;
-      const smooth = this.attachedSmoothing;
-      this.timeScale += (this.targetTimeScale - this.timeScale) * smooth;
+      if (this.timeScale < TIME_DILATION.MAX_SCALE) {
+        // Linear increment: lower starting scales take longer to reach 1.0
+        this.timeScale = Math.min(
+          TIME_DILATION.MAX_SCALE, 
+          this.timeScale + TIME_DILATION.ATTACHED_RECOVERY_RATE * dt
+        );
+      }
       return;
     }
 

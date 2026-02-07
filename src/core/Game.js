@@ -49,7 +49,7 @@ export class Game {
   update(dt) {
     if (this.gameState.gameOver) return;
 
-    this.timeController.update(this.fishbowl.velocity, this.fishbowl.angularVelocity, this.tentacle.isAttached);
+    this.timeController.update(this.fishbowl.velocity, this.fishbowl.angularVelocity, this.tentacle.isAttached, dt);
     const timeScale = this.timeController.getTimeScale();
     const scaledDt = dt * timeScale;
 
